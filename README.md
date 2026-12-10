@@ -11,24 +11,24 @@ the agent reads first. Changing the way a role works is one edit here, not one p
 
 | Agent | Role | Project facts file |
 |---|---|---|
-| `crew:code-architect` | Plans, delegates and reviews against the architecture | `.claude/architect.md` |
+| `mtg:code-architect` | Plans, delegates and reviews against the architecture | `.claude/architect.md` |
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
-| [`backlog`](plugins/crew/skills/backlog) | A per-project backlog in one markdown file that any agent can read. One script does the file work, so each operation costs one tool call. Ships with its [evals](plugins/crew/skills/backlog/evals). |
+| [`backlog`](plugins/mtg/skills/backlog) | A per-project backlog in one markdown file that any agent can read. One script does the file work, so each operation costs one tool call. Ships with its [evals](plugins/mtg/skills/backlog/evals). |
 
 ## Install
 
 ```
 /plugin marketplace add mtejedorg/claude-skills
-/plugin install crew@claude-skills
+/plugin install mtg@claude-skills
 ```
 
 Or copy a single skill, with no plugin:
 
 ```bash
 git clone --depth 1 https://github.com/mtejedorg/claude-skills /tmp/claude-skills
-mkdir -p ~/.claude/skills && cp -r /tmp/claude-skills/plugins/crew/skills/backlog ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -r /tmp/claude-skills/plugins/mtg/skills/backlog ~/.claude/skills/
 ```

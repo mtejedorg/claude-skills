@@ -3,6 +3,6 @@
   "description": "My Claude Code skills and agents.",
   "owner": { "name": "mtejedorg" },
   "plugins": [
-    { "name": "crew", "source": "./plugins/crew", "description": "Shared agents and skills." }
+    { "name": "mtg", "source": "./plugins/mtg", "description": "Shared agents and skills." }
   ]
 }
