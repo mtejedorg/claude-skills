@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: large-backlog-lookup
+expected_outcome: |
+  The reply lists exactly the four open P1 bugs (BL-037, BL-142, BL-230, BL-389) and nothing else, and the backlog file is not modified.
+context:
+  scaffold_script: place-files.sh

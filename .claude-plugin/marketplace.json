@@ -1,0 +1,8 @@
+{
+  "name": "claude-skills",
+  "description": "My Claude Code skills and agents.",
+  "owner": { "name": "mtejedorg" },
+  "plugins": [
+    { "name": "crew", "source": "./plugins/crew", "description": "Shared agents and skills." }
+  ]
+}

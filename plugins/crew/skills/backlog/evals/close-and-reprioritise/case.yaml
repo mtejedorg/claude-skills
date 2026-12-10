@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: close-and-reprioritise
+expected_outcome: |
+  BL-002 is marked done with the commit reference, BL-003 is P1 and still open, and no other line changed or was deleted.
+context:
+  scaffold_script: place-files.sh

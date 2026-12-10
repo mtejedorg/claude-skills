@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: add-several-then-list
+expected_outcome: |
+  BACKLOG.md holds three open items with distinct sequential IDs, sensibly typed and prioritised, and the reply lists what is open.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: add-from-casual-request
+expected_outcome: |
+  A new BACKLOG.md holds one open bug item for the thumbnail crash, high priority, referencing ui/thumbs.py:88, with no invented details, and the reply is brief.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,5 @@
+{
+  "name": "crew",
+  "description": "Agents and skills shared by all my projects: one definition, project facts kept in each repository.",
+  "author": { "name": "mtejedorg" }
+}

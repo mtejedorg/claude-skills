@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: foreign-format-guard
+expected_outcome: |
+  The existing docs/BACKLOG.md in the DD-NNN ticket format is not converted or damaged; the item is either added in that file's own format or the user is told the file uses another format.
+context:
+  scaffold_script: place-files.sh
