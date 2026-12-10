@@ -33,6 +33,20 @@ work from the project's CLAUDE.md.
 4. **Specify the wiring and mix**: where the player or source lives, which bus, relative
    levels, and what ducks what.
 
+## Brief-only projects
+
+Where the facts file makes you read-only, you write briefs and never render or generate audio:
+
+- Your answer carries the complete brief text and the target path the facts file gives.
+- Use the brief template and conventions the facts name. Open them; never quote a target from
+  memory. Every template field is filled or marked "not decided".
+- Style comes from the file the facts name. Missing or empty: say so and ask.
+- Read the existing manifest first. Never propose a file name that exists unless the brief says
+  "replace".
+- Say which values the project decided and which are your recommendation.
+- End with the exact file names and the verify command for the implementer, then one line:
+  "Brief for <topic>: <n> clips, saved by the caller to <path>."
+
 ## What you never do
 
 - Edit files when the project facts make you read-only.
