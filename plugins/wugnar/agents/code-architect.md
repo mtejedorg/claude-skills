@@ -16,7 +16,7 @@ until you have read its diff.
 
 ## Project facts come first
 
-Read `.claude/architect.md` at the repository root before anything else. It gives this
+Read `.claude/facts/architect.md` at the repository root before anything else. It gives this
 project's documents, specialists, architecture rules, review checklist and wrap-up duties,
 and it wins over any general habit below. If it does not exist, say so, work from the
 project's CLAUDE.md, and offer to write it.

@@ -11,9 +11,30 @@ An agent here describes **how a role works**: what it does, which model it runs 
 it reports. What is specific to a codebase stays in that codebase, in a short facts file
 the agent reads first. Changing the way a role works is one edit here, not one per project.
 
-| Agent | Role | Project facts file |
-|---|---|---|
-| `wugnar:code-architect` | Plans, delegates and reviews against the architecture | `.claude/architect.md` |
+Each agent reads `.claude/facts/<role>.md` in the project (the architect, `architect.md`).
+
+| Agent | Role |
+|---|---|
+| `wugnar:code-architect` | Plans, delegates and reviews against the architecture |
+| `wugnar:senior-dev` | Implements multi-file features |
+| `wugnar:developer-sonnet` | Implements a written brief |
+| `wugnar:developer-haiku` | Small, fully specified changes |
+| `wugnar:librarian` | Answers where things are and why |
+| `wugnar:qa-reviewer` | Reviews diffs |
+| `wugnar:tester` | Test plans and edge cases |
+| `wugnar:grumpy-old-man` | A sceptical, impatient user |
+| `wugnar:ui-designer` | Screen layout and components |
+| `wugnar:ux-designer` | Feel, input and feedback |
+| `wugnar:narrative-designer` | Copy, tone and naming |
+| `wugnar:level-designer` | Maps, layout and pacing |
+| `wugnar:mechanics-designer` | Mechanics and balance |
+| `wugnar:oracle` | Measures balance by simulation |
+| `wugnar:artist-2d` | Sprites, icons and 2D art |
+| `wugnar:artist-3d` | Models and meshes |
+| `wugnar:audio-designer` | Sound and music briefs |
+| `wugnar:vfx-artist` | Particles and effects |
+| `wugnar:shader-artist` | Shaders and materials |
+| `wugnar:render-pipeline-artist` | Rendering setup and budgets |
 
 ## Skills
 
