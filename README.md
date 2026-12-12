@@ -41,6 +41,8 @@ Each agent reads `.claude/facts/<role>.md` in the project (the architect, `archi
 | Skill | What it does |
 |---|---|
 | [`backlog`](plugins/wugnar/skills/backlog) | A per-project backlog in one markdown file that any agent can read. One script does the file work, so each operation costs one tool call. Ships with its [evals](plugins/wugnar/skills/backlog/evals). |
+| [`setup`](plugins/wugnar/skills/setup) | Sets a project up, or checks it: shared memory (MemPalace, local or on your own server), a code graph, the backlog and the shared agents. |
+| [`housekeeping`](plugins/wugnar/skills/housekeeping) | End of session: commits the work, updates the backlog and the memory, checks the code graph. |
 
 ## Install
 
