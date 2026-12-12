@@ -81,8 +81,8 @@ New tools appear in the next session: record the wing now, file the first drawer
 
 - Wing: reuse the one that already holds this project's drawers (`mempalace_list_wings`);
   otherwise the project name in lower case with underscores, which is how the server stores it.
-- Never `mempalace mine`, never install its hooks: the only hooks of a project are graphify's
-  git hooks and, with a graph server, the upload one.
+- Never `mempalace mine`, never install its hooks: the only hooks of a project are
+  graphify's git hooks.
 
 **graphify**
 - Not installed: `uv tool install graphifyy` (no `uv`: `pip install graphifyy`), then
@@ -91,11 +91,16 @@ New tools appear in the next session: record the wing now, file the first drawer
 - Add `graphify-out/` to `.gitignore` (leave it alone if the graph is already tracked).
 - `graphify update .` (code only, no LLM; about two minutes on a large project).
 - `graphify hook install` (per clone, in `.git/hooks`).
-- Graph server (the user's memory server also serves graphs): upload this graph as it is,
-  `python "<skill>/scripts/graph_push.py" --root .`, then keep it current with the hook,
-  the same script with `--install-hook` (git `pre-push`). A cloud session queries that copy
-  through the `graph` connector, `project_path` = `/data/graphs/<project>`. Do not rebuild a
-  graph from scratch in the cloud: it would lose the nodes that needed an LLM.
+- Graph server (the user's memory server also serves graphs): then this section is the whole
+  setup, the same on a PC and in the cloud. Install nothing and add no hook: the server finds
+  the repository on GitHub by itself and rebuilds its graph as commits are pushed, the default
+  branch as the base and one graph per other branch. Query through the `graph` connector:
+  `project_path` = `/data/graphs/<project>` or `/data/graphs/<project>@<branch>` (`/` in a
+  branch name becomes `__`; fall back to the first if the branch has none yet). Always pass
+  `project_path`. The graph lags behind the work: `graph_stats` names the commit it was built
+  from, and what changed after it (unpushed commits above all) is read from the code. The steps above are for a user without such a server. Record it as
+  `- graphify: enabled (server)`, so that a clone without a local graph does not count as
+  incomplete.
 
 **Backlog**
 - `python "<skill>/../backlog/bk.py" init`, then record the path it printed.

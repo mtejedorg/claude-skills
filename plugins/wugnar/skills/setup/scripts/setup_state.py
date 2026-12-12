@@ -79,6 +79,15 @@ def mempalace_mcp(root):
     return "NOT registered (a claude.ai connector is not listed here: check the session's tools)"
 
 
+def graph_server():
+    """True when a `graph` MCP server with a URL is registered for this user."""
+    try:
+        servers = json.loads(read(os.path.expanduser("~/.claude.json")) or "{}").get("mcpServers") or {}
+    except ValueError:
+        return False
+    return bool((servers.get("graph") or {}).get("url"))
+
+
 def graph_parts(root, is_git):
     """Missing parts of a graph that exists or is recorded as enabled."""
     missing = []
@@ -88,10 +97,6 @@ def graph_parts(root, is_git):
         rc, hook = git(root, "rev-parse", "--git-path", "hooks/post-commit")
         if rc == 0 and "graphify" not in read(os.path.join(root, hook)):
             missing.append("git hook")
-        if os.environ.get("GRAPH_SERVER") or mempalace_mcp(root).startswith("registered (remote"):
-            rc, hook = git(root, "rev-parse", "--git-path", "hooks/pre-push")
-            if rc == 0 and "graph-push" not in read(os.path.join(root, hook)):
-                missing.append("upload hook")
         tracked = git(root, "ls-files", "graphify-out")[1]
         if not tracked and git(root, "check-ignore", "-q", "graphify-out/graph.json")[0] != 0:
             missing.append(".gitignore entry")
@@ -118,8 +123,12 @@ def items(root, is_git, init):
     has_graph = os.path.isfile(os.path.join(root, "graphify-out", "graph.json"))
     files = git(root, "ls-files")[1].splitlines() if is_git else []
     has_code = any(f.lower().endswith(CODE_EXT) for f in files)
+    detail = next((m.group(3) for m in STATE_LINE.finditer(text) if m.group(1) == "graphify"), "")
     if rec == "declined":
         out.append(("graphify", rec, ""))
+    elif (rec and "server" in detail) or graph_server():
+        # a graph server builds from GitHub: the clone needs no graph, hook or ignore entry
+        out.append(("graphify", "enabled" if rec else "record", "" if rec else "enabled, server"))
     elif rec or has_graph:
         missing = graph_parts(root, is_git)
         if missing:
