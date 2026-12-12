@@ -93,12 +93,15 @@ New tools appear in the next session: record the wing now, file the first drawer
 - `graphify hook install` (per clone, in `.git/hooks`).
 - Graph server (the user's memory server also serves graphs): then this section is the whole
   setup, the same on a PC and in the cloud. Install nothing and add no hook: the server finds
-  the repository on GitHub by itself and rebuilds its graph as commits are pushed, the default
+  public repositories on GitHub by itself (a private one needs the server owner to give it read
+  access first) and rebuilds each graph as commits are pushed, the default
   branch as the base and one graph per other branch. Query through the `graph` connector:
   `project_path` = `/data/graphs/<project>` or `/data/graphs/<project>@<branch>` (`/` in a
   branch name becomes `__`; fall back to the first if the branch has none yet). Always pass
   `project_path`. The graph lags behind the work: `graph_stats` names the commit it was built
-  from, and what changed after it (unpushed commits above all) is read from the code. The steps above are for a user without such a server. Record it as
+  from, and what changed after it (unpushed commits above all) is read from the code. The tools
+  that need the sources or `gh` (`get_section`, `list_prs`, `triage_prs`, `get_pr_impact`) do
+  not work on the server. The steps above are for a user without such a server. Record it as
   `- graphify: enabled (server)`, so that a clone without a local graph does not count as
   incomplete.
 
