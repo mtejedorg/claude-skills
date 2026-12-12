@@ -88,6 +88,10 @@ def graph_parts(root, is_git):
         rc, hook = git(root, "rev-parse", "--git-path", "hooks/post-commit")
         if rc == 0 and "graphify" not in read(os.path.join(root, hook)):
             missing.append("git hook")
+        if os.environ.get("GRAPH_SERVER") or mempalace_mcp(root).startswith("registered (remote"):
+            rc, hook = git(root, "rev-parse", "--git-path", "hooks/pre-push")
+            if rc == 0 and "graph-push" not in read(os.path.join(root, hook)):
+                missing.append("upload hook")
         tracked = git(root, "ls-files", "graphify-out")[1]
         if not tracked and git(root, "check-ignore", "-q", "graphify-out/graph.json")[0] != 0:
             missing.append(".gitignore entry")

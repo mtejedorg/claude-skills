@@ -157,6 +157,15 @@ Act on its `VERDICT` line:
 
 The project's CLAUDE.md may widen what counts as structural (a new scripts folder, an assembly definition); apply that on top of the verdict.
 
+With a graph server, finish the step by uploading, whatever the verdict was (it does nothing
+without a graph or a server):
+
+```bash
+python "<skill>/../setup/scripts/graph_push.py" --root .
+```
+
+Report its `PUSH` line. A project whose graph has another name on the server takes `--name`.
+
 Rules that hold whatever the verdict:
 - **Two different updates.** `python -m graphify update .` re-reads code files only and uses no LLM: run it freely. The `/graphify . --update` skill also re-reads docs and images with an LLM and costs tokens: only flag that one (when docs the graph covers changed a lot), never run it or a full rebuild unasked.
 - `graphify` may not be on the shell PATH; `python -m graphify` always works. If the update reports fewer nodes and refuses to write, do not add `--force` unless this session deleted code.
