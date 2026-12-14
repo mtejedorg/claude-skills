@@ -15,18 +15,21 @@ small SQLite service with an append-only history table).
 
 ## Commands
 
-Same model as the file: same IDs, states (`[ ] [/] [u] [x]`), stamps and output lines, plus a
-`[branch <name>]` field. Pass `project` (the name in the CLAUDE.md line) to every tool.
+Same model as the file: same IDs and id series, priorities P0-P4, types, states
+(`[ ] [/] [?] [!] [u] [x]`), stamps and output lines, plus a `[branch <name>]` field. Pass
+`project` (the name in the CLAUDE.md line) to every tool.
 
 | File command | Tool |
 |---|---|
-| `add "T" "detail" -p P1 -t bug -r path:1 --test "..."` | `backlog_add(project, title, detail, prio, type, refs, test, branch)` |
+| `add "T" "detail" -p P1 -t bug -r path:1 --test "..." [-s MED]` | `backlog_add(project, title, detail, prio, type, refs, test, branch, series)` |
 | `list [filters]` / `list -n 5` | `backlog_list(project, filters, branch, limit)`; same filter words |
 | `get 12` | `backlog_get(project, "12")` |
 | `start` / `done` / `tested` / `fail` / `reopen` | `backlog_update(project, id, action, note)` |
+| `block` / `decide` / `resume` | `backlog_update(project, id, "block" \| "needs_decision" \| "resume", note)` |
 | `set 12 -p P1 --text ... --test ...` | `backlog_set(project, id, prio, type, text, test, branch)` |
 | `view` | `backlog_export(project)` → write it to a temp file → `bk.py view --file <that file>` |
 | `init` | `backlog_init(project, default_branch)`; an existing `BACKLOG.md` goes in with `backlog_import` (dry run first, then `apply`), only into an empty project |
+| (import a large file) | commit the file to a branch, then `backlog_import(project, default_branch, source="owner/repo@branch:path", main_prefix=...)`: the server reads the committed file and reports its SHA-256; compare it with `sha256sum` of your copy before `apply` |
 | (none) | `backlog_projects()`, `backlog_branches(project)`, `backlog_merge(project, from_branch, into_branch)` |
 
 ## Branches

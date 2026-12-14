@@ -4,10 +4,14 @@
 Item line:  - [ ] BL-012 P1 bug | Title - detail (refs: path:line) [+2026-10-29]
 Closed:     - [x] BL-012 P1 bug | Title ... [+2026-10-29] [done 2026-10-30 note]
 
+Held work (any unfinished item): [?] needs decision (`decide 12 "question"`), [!] blocked
+(`block 12 "what it waits for"`); `resume 12` takes it back to [ ] open. Priorities P0 (highest) to P4.
+Several id series may share a file (e.g. DD-001 and MED-001); a bare number means the largest series.
+
 Testing lifecycle (only for items added with --test; plain items keep [ ] -> [x]):
   [ ] open   [/] in progress   [u] done, awaiting test   [x] closed (tested if its last stamp is [tested ...])
   - [/] BL-013 P2 task | Title [+2026-11-07] [done 2026-11-07 abc1] [failed 2026-11-07 crash on empty dir] [test: run X; expect Y]
-History stamps ([wip|done|failed|tested DATE note]) accumulate in order; [test: ...] is always the last field.
+History stamps ([wip|done|failed|tested|blocked|needs-decision|resumed DATE note]) accumulate in order; [test: ...] is always the last field.
 
 Remote store: when the project's CLAUDE.md says "- Backlog: enabled, remote `<project>`", the
 backlog lives on a server reached through backlog_* tools (see references/remote.md) and the file
@@ -19,19 +23,23 @@ import argparse, datetime, os, re, subprocess, sys
 MARK = "<!-- backlog-skill -->"
 HEADER = f"""# Backlog
 {MARK}
-One line per item: `- [ ] ID P0-P3 type | text`. Open = `[ ]`, done = `[x]`. Never delete lines (IDs are never reused).
+One line per item: `- [ ] ID P0-P4 type | text`. Open = `[ ]`, done = `[x]`. Never delete lines (IDs are never reused).
 Items with a `[test: ...]` step also use `[/]` in progress and `[u]` done-awaiting-test; `[x]` + `[tested ...]` = verified.
-List unfinished work: `grep "^- \\[[ /u]\\]" BACKLOG.md` (awaiting test: `grep "^- \\[u\\]"`). Priorities: P0 crash/data loss, P1 significant pain, P2 improvement, P3 nice-to-have.
-Types: bug task idea decision debt.
+Held items: `[?]` needs a decision, `[!]` blocked.
+List unfinished work: `grep "^- \\[[ /u?!]\\]" BACKLOG.md` (awaiting test: `grep "^- \\[u\\]"`). Priorities: P0 crash/data loss, P1 significant pain, P2 improvement, P3 nice-to-have, P4 someday.
+Types: bug feature task idea decision debt perf docs.
 
 """
 POINTER = (f"{MARK} Open work lives in `BACKLOG.md` (one line per item; "
-           "list with `grep \"^- \\[[ /u]\\]\" BACKLOG.md`; add/close via the `/backlog` skill).\n")
-ITEM = re.compile(r"^- \[([ x/u])\] ([A-Z]{2,5}-\d+) (P[0-3]) (\w+) \| (.*)$")
-TYPES = {"bug", "task", "idea", "decision", "debt"}
+           "list with `grep \"^- \\[[ /u?!]\\]\" BACKLOG.md`; add/close via the `/backlog` skill).\n")
+ITEM = re.compile(r"^- \[([ x/u?!])\] ([A-Z]{2,5}-\d+) (P[0-4]) (\w+) \| (.*)$")
+PRIOS = ("P0", "P1", "P2", "P3", "P4")
+TYPES = {"bug", "feature", "task", "idea", "decision", "debt", "perf", "docs"}
 TEST = re.compile(r" \[test: (.*)\]$")
-STAMPS = re.compile(r" \[(?:\+|(?:done|wip|failed|tested) )[^\]]*\]")
-STATE_NAMES = {" ": "open", "/": "in progress", "u": "untested", "x": "closed"}
+STAMPS = re.compile(r" \[(?:\+|(?:done|wip|failed|tested|blocked|needs-decision|resumed) )[^\]]*\]")
+STATE_NAMES = {" ": "open", "/": "in progress", "?": "needs decision", "!": "blocked", "u": "untested", "x": "closed"}
+UNFINISHED = {"open", "in progress", "needs decision", "blocked", "untested"}
+HISTORY = re.compile(r" \[((?:done|wip|failed|tested|blocked|needs-decision|resumed) [^\]]*)\]")
 
 
 REMOTE = re.compile(r"^- Backlog: enabled, remote `([a-z0-9_]{1,100})`(?:.*?default branch `([^`]+)`)?", re.M)
@@ -99,21 +107,34 @@ def save(path, lines):
         f.write("\n".join(lines))
 
 
-def next_id(lines):
-    prefix, top = "BL", 0
+def series(lines):
+    """{prefix: highest number}, the main (largest) series first."""
+    size, top = {}, {}
     for ln in lines:
         m = ITEM.match(ln)
         if m:
             p, n = m.group(2).rsplit("-", 1)
-            prefix, top = p, max(top, int(n))
-    return f"{prefix}-{top + 1:03d}"
+            size[p] = size.get(p, 0) + 1
+            top[p] = max(top.get(p, 0), int(n))
+    return {p: top[p] for p in sorted(top, key=lambda p: -size[p])}
+
+
+def next_id(lines, prefix=""):
+    found = series(lines)
+    if prefix and prefix not in found:
+        die(f"no {prefix}- series in this backlog (it has {', '.join(found) or 'none'})")
+    prefix = prefix or next(iter(found), "BL")
+    return f"{prefix}-{found.get(prefix, 0) + 1:03d}"
 
 
 def norm_id(lines, raw):
     raw = raw.upper().lstrip("#")
-    if raw.isdigit():  # "12" -> BL-012 (or the file's prefix)
+    if raw.isdigit():  # "12" -> BL-012 (or the file's main prefix)
         pre = next_id(lines).rsplit("-", 1)[0]
         raw = f"{pre}-{int(raw):03d}"
+    elif re.fullmatch(r"[A-Z]{2,5}-\d+", raw):
+        p, n = raw.split("-")
+        raw = f"{p}-{int(n):03d}"
     return raw
 
 
@@ -229,7 +250,7 @@ def cmd_add(a):
         text += f" (refs: {a.refs.strip()})"
     text += f" [+{today()}]"
     text = join_test(text, one_line(a.test))
-    iid = next_id(lines)
+    iid = next_id(lines, (a.series or "").upper())
     line = fmt(" ", iid, a.prio, a.type, text)
     while lines and lines[-1] == "":
         lines.pop()
@@ -242,11 +263,16 @@ def cmd_add(a):
 
 def counts(lines):
     """Unfinished items (open / in progress / untested) per priority."""
-    c = {"P0": 0, "P1": 0, "P2": 0, "P3": 0}
+    c = {p: 0 for p in PRIOS}
+    used_p4 = False
     for ln in lines:
         m = ITEM.match(ln)
-        if m and m.group(1) != "x":
-            c[m.group(3)] += 1
+        if m:
+            used_p4 = used_p4 or m.group(3) == "P4"
+            if m.group(1) != "x":
+                c[m.group(3)] += 1
+    if not used_p4:
+        del c["P4"]  # the fifth level shows only where it is used
     return c
 
 
@@ -258,12 +284,16 @@ def footer(lines):
         st = [state_of(m) for m in ms]
         s += (f" | in progress: {st.count('in progress')} | untested: {st.count('untested')}"
               f" | closed: {st.count('closed') + st.count('tested')} (tested: {st.count('tested')})")
+    held = [STATE_NAMES[m.group(1)] for m in ms if m.group(1) in "?!"]
+    if held:
+        s += f" | needs decision: {held.count('needs decision')} | blocked: {held.count('blocked')}"
     return s + "]"
 
 
 STATE_WORDS = {"done": {"closed", "tested"}, "closed": {"closed", "tested"}, "tested": {"tested"},
                "untested": {"untested"}, "wip": {"in progress"}, "progress": {"in progress"},
-               "in-progress": {"in progress"}}
+               "in-progress": {"in progress"}, "blocked": {"blocked"}, "undecided": {"needs decision"},
+               "needs-decision": {"needs decision"}}
 
 
 def cmd_list(a):
@@ -274,9 +304,9 @@ def cmd_list(a):
     for w in words:
         want_states |= STATE_WORDS.get(w.lower(), set())
     if not want_states:  # default view = everything not closed
-        want_states = {"open", "in progress", "untested"}
+        want_states = set(UNFINISHED)
     words = [w for w in words if w.lower() != "all" and w.lower() not in STATE_WORDS]
-    prios = {w.upper() for w in words if re.fullmatch(r"[Pp][0-3]", w)}
+    prios = {w.upper() for w in words if re.fullmatch(r"[Pp][0-4]", w)}
     types = {w.lower() for w in words if w.lower() in TYPES}
     rest = [w.lower() for w in words if w.upper() not in prios and w.lower() not in types]
     out, total = [], 0  # P0 first, capped by --limit
@@ -295,7 +325,7 @@ def cmd_list(a):
             continue
         total += 1
         out.append(ln)
-    order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+    order = {p: i for i, p in enumerate(PRIOS)}
     out.sort(key=lambda s: order[ITEM.match(s).group(3)])  # stable: file order within a priority
     for ln in out[: a.limit]:
         print(ln)
@@ -309,9 +339,9 @@ def cmd_get(a):
     lines = load(path)
     i, m = find(lines, a.id)
     print(lines[i])
-    if uses_lifecycle(m):
+    if uses_lifecycle(m) or m.group(1) in "?!":
         body, test = split_test(m.group(5))
-        hist = re.findall(r" \[((?:done|wip|failed|tested) [^\]]*)\]", body)
+        hist = HISTORY.findall(body)
         print(f"Status: {state_of(m)}" + (f" (last: {hist[-1]})" if hist else ""))
         print(f"Testing: {test}" if test else "Testing: (no test step)")
 
@@ -320,8 +350,8 @@ def cmd_start(a):
     path = open_backlog()
     lines = load(path)
     i, m = find(lines, a.id)
-    if m.group(1) != " ":
-        die(f"{m.group(2)} is {state_of(m)} - start only moves an open item to in progress")
+    if m.group(1) not in " ?!":
+        die(f"{m.group(2)} is {state_of(m)} - start moves an open, blocked or undecided item to in progress")
     lines[i] = fmt("/", m.group(2), m.group(3), m.group(4), add_stamp(m.group(5), "wip", a.note))
     save(path, lines)
     print(lines[i])
@@ -345,6 +375,41 @@ def cmd_done(a):
     print(lines[i])
     if test:
         print(f"awaiting test: {test}")
+
+
+def cmd_block(a):
+    path = open_backlog()
+    lines = load(path)
+    i, m = find(lines, a.id)
+    if m.group(1) in "ux":
+        die(f"{m.group(2)} is {state_of(m)} - only unfinished work can be blocked")
+    if not one_line(a.why):
+        die("say what blocks it, e.g. `block 12 \"waits for the store API key\"`")
+    lines[i] = fmt("!", m.group(2), m.group(3), m.group(4), add_stamp(m.group(5), "blocked", a.why))
+    save(path, lines)
+    print(lines[i])
+
+
+def cmd_decide(a):
+    path = open_backlog()
+    lines = load(path)
+    i, m = find(lines, a.id)
+    if m.group(1) in "ux":
+        die(f"{m.group(2)} is {state_of(m)} - only unfinished work can wait for a decision")
+    lines[i] = fmt("?", m.group(2), m.group(3), m.group(4), add_stamp(m.group(5), "needs-decision", a.question))
+    save(path, lines)
+    print(lines[i])
+
+
+def cmd_resume(a):
+    path = open_backlog()
+    lines = load(path)
+    i, m = find(lines, a.id)
+    if m.group(1) not in "?!":
+        die(f"{m.group(2)} is {state_of(m)} - resume takes a blocked or undecided item back to open")
+    lines[i] = fmt(" ", m.group(2), m.group(3), m.group(4), add_stamp(m.group(5), "resumed", a.note))
+    save(path, lines)
+    print(lines[i])
 
 
 def cmd_tested(a):
@@ -412,13 +477,13 @@ def cmd_set(a):
 
 
 SITE_BUILDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "review-site", "scripts", "build_site.py")
-PRIO_STATUS = {"P0": "p0", "P1": "p1", "P2": "p2", "P3": "p3"}
+PRIO_STATUS = {p: p.lower() for p in PRIOS}
 
 
 def parse_text(text):
     """Split an item's free text into (title, detail, refs, added, history, test)."""
     text, test = split_test(text)
-    history = re.findall(r" \[((?:done|wip|failed|tested) [^\]]*)\]", text)
+    history = HISTORY.findall(text)
     added = re.search(r" \[\+([^\]]*)\]", text)
     refs = re.search(r" \(refs: ([^)]*)\)", text)
     text = STAMPS.sub("", text)
@@ -443,26 +508,28 @@ def cmd_view(a):
         path = open_backlog()
     name = os.path.basename(base.rstrip("/\\")) or "Project"
     lines = load(path)
-    groups = {"untested": [], "in progress": [], "open": [], "closed": []}
+    groups = {"untested": [], "in progress": [], "needs decision": [], "blocked": [], "open": [], "closed": []}
     for ln in lines:
         m = ITEM.match(ln)
         if m:
             st = state_of(m)
             groups["closed" if st == "tested" else st].append(m)
-    order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
-    for k in ("untested", "in progress", "open"):
+    order = {p: i for i, p in enumerate(PRIOS)}
+    for k in ("untested", "in progress", "needs decision", "blocked", "open"):
         groups[k].sort(key=lambda m: order[m.group(3)])
     opn, wip, unt, closed = groups["open"], groups["in progress"], groups["untested"], groups["closed"]
+    undecided, blocked = groups["needs decision"], groups["blocked"]
 
     def finding(m):
         st = state_of(m)
         title, detail, refs, added, history, test = parse_text(m.group(5))
-        status = {"untested": "untested", "in progress": "wip", "tested": "tested", "closed": "done"}.get(st)
+        status = {"untested": "untested", "in progress": "wip", "tested": "tested", "closed": "done",
+                  "needs decision": "decision", "blocked": "blocked"}.get(st)
         status = status or PRIO_STATUS[m.group(3)]
         evidence = detail
         if test:
             evidence += (" " if evidence else "") + f"**How to test:** {test}"
-        if status in ("untested", "wip"):
+        if status in ("untested", "wip", "decision", "blocked"):
             evidence = f"{m.group(3)}. {evidence}".strip()  # priority is not shown by the status chip here
         fix = ("History: " + " → ".join(history)) if history else ""
         if status == "done" and len(history) == 1 and history[0].startswith("done "):
@@ -473,8 +540,16 @@ def cmd_view(a):
 
     c = counts(lines)
     urgent = c["P0"] + c["P1"]
-    unfinished = len(opn) + len(wip) + len(unt)
+    unfinished = len(opn) + len(wip) + len(unt) + len(undecided) + len(blocked)
     sections = []
+    if undecided:
+        sections.append({"type": "findings", "eyebrow": "Needs decision", "title": f"{len(undecided)} waiting for a decision",
+                         "note": "The question is in the last stamp. `resume` once it is answered.",
+                         "items": [finding(m) for m in undecided]})
+    if blocked:
+        sections.append({"type": "findings", "eyebrow": "Blocked", "title": f"{len(blocked)} blocked",
+                         "note": "What each waits for is in the last stamp. `resume` once it is free.",
+                         "items": [finding(m) for m in blocked]})
     if unt:
         sections.append({"type": "findings", "eyebrow": "Awaiting test", "title": f"{len(unt)} done, not yet verified",
                          "note": "Implemented; run the test step, then close with `tested` or send back with `fail`.",
@@ -493,6 +568,8 @@ def cmd_view(a):
     tally = [{"value": str(unfinished), "label": "open"}, {"value": str(urgent), "label": "P0 + P1"}]
     if unt or wip:
         tally += [{"value": str(len(wip)), "label": "in progress"}, {"value": str(len(unt)), "label": "awaiting test"}]
+    if undecided or blocked:
+        tally += [{"value": str(len(undecided)), "label": "needs decision"}, {"value": str(len(blocked)), "label": "blocked"}]
     tally.append({"value": str(len(closed)), "label": "done"})
     data = {
         "title": f"{name} Backlog"[:40],
@@ -507,11 +584,16 @@ def cmd_view(a):
                      "p1": {"label": "P1", "color": "coral", "help": "significant pain."},
                      "p2": {"label": "P2", "color": "amber", "help": "improvement."},
                      "p3": {"label": "P3", "color": "blue", "help": "nice to have."},
+                     "p4": {"label": "P4", "color": "purple", "help": "someday."},
+                     "decision": {"label": "Needs decision", "color": "amber", "help": "waits for an answer."},
+                     "blocked": {"label": "Blocked", "color": "red", "help": "waits for something outside."},
                      "wip": {"label": "In progress", "color": "purple", "help": "being worked on, or failed testing."},
                      "untested": {"label": "Awaiting test", "color": "amber", "help": "implemented, not yet verified."},
                      "tested": {"label": "Tested", "color": "green", "help": "closed and verified."},
                      "done": {"label": "Done", "color": "green", "help": "closed."}},
-        "categories": {"task": {"label": "Task", "color": "accent"}, "idea": {"label": "Idea", "color": "purple"},
+        "categories": {"bug": {"label": "Bug", "color": "red"}, "feature": {"label": "Feature", "color": "green"},
+                       "perf": {"label": "Perf", "color": "coral"}, "docs": {"label": "Docs", "color": "blue"},
+                       "task": {"label": "Task", "color": "accent"}, "idea": {"label": "Idea", "color": "purple"},
                        "decision": {"label": "Decision", "color": "amber"}, "debt": {"label": "Debt", "color": "blue"}},
         "sections": sections or [{"type": "callout", "heading": "Empty", "paragraphs": ["No items yet."]}],
         "footer": f"Generated from {os.path.basename(path) if a.file else os.path.relpath(path, base)}.",
@@ -592,10 +674,11 @@ def main():
 
     p = sub.add_parser("add")
     p.add_argument("title"); p.add_argument("detail", nargs="?", default="")
-    p.add_argument("-p", "--prio", default="P2", choices=["P0", "P1", "P2", "P3"])
+    p.add_argument("-p", "--prio", default="P2", choices=list(PRIOS))
     p.add_argument("-t", "--type", default="task")
     p.add_argument("-r", "--refs", default="")
     p.add_argument("--test", default="", help="how to verify it; makes `done` go to awaiting-test instead of closed")
+    p.add_argument("-s", "--series", default="", help="number it in this existing id series (e.g. MED) instead of the main one")
     p.set_defaults(fn=cmd_add)
 
     p = sub.add_parser("list"); p.add_argument("filters", nargs="*")
@@ -611,10 +694,13 @@ def main():
     p = sub.add_parser("done"); p.add_argument("id"); p.add_argument("note", nargs="?", default=""); p.set_defaults(fn=cmd_done)
     p = sub.add_parser("tested"); p.add_argument("id"); p.add_argument("evidence", nargs="?", default=""); p.set_defaults(fn=cmd_tested)
     p = sub.add_parser("fail"); p.add_argument("id"); p.add_argument("bug", nargs="?", default=""); p.set_defaults(fn=cmd_fail)
+    p = sub.add_parser("block"); p.add_argument("id"); p.add_argument("why", nargs="?", default=""); p.set_defaults(fn=cmd_block)
+    p = sub.add_parser("decide"); p.add_argument("id"); p.add_argument("question", nargs="?", default=""); p.set_defaults(fn=cmd_decide)
+    p = sub.add_parser("resume"); p.add_argument("id"); p.add_argument("note", nargs="?", default=""); p.set_defaults(fn=cmd_resume)
     p = sub.add_parser("reopen"); p.add_argument("id"); p.add_argument("note", nargs="?", default=""); p.set_defaults(fn=cmd_reopen)
 
     p = sub.add_parser("set"); p.add_argument("id")
-    p.add_argument("-p", "--prio", choices=["P0", "P1", "P2", "P3"])
+    p.add_argument("-p", "--prio", choices=list(PRIOS))
     p.add_argument("-t", "--type"); p.add_argument("--text")
     p.add_argument("--test", help="set or change the test step ('' removes it)")
     p.set_defaults(fn=cmd_set)

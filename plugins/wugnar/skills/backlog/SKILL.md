@@ -1,7 +1,7 @@
 ---
 name: backlog
 description: "Per-project backlog in one plain-markdown file (BACKLOG.md) that any agent can read. Add, list, get, close and re-prioritise items, with an optional testing step (done-but-untested, tested, failed testing). Use whenever the user says backlog, 'add to the backlog', 'file a ticket/bug/idea/todo for later', 'what's open', 'what's next', 'close/finish item 12', 'what still needs testing', 'mark 12 tested', '12 failed testing', 'show the backlog as a page/site/dashboard', or wants to park a follow-up instead of doing it now. Trigger: /backlog"
-argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | set <id> ... | view | init]"
+argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | block <id> <why> | decide <id> <question> | resume <id> | set <id> ... | view | init]"
 model: haiku
 allowed-tools: Bash(python *bk.py *), Artifact
 ---
@@ -17,17 +17,19 @@ Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It
 | User wants | Command |
 |---|---|
 | Add an item | `add "Title" ["one-line detail"] -p P2 -t task -r "path:line" [--test "how to verify"]` |
-| What's open | `list` (everything not closed — open, in progress, awaiting test — P0 first, max 30 lines, plus counts) |
+| What's open | `list` (everything not closed — open, in progress, needs decision, blocked, awaiting test — P0 first, max 30 lines, plus counts) |
 | What's next / top items | `list -n 5` |
 | Filter | `list P2`, `list bug`, `list P1 bug`, `list <text>`; `list done` for closed |
 | What needs testing (the pending batch) | `list untested` |
-| In progress / verified | `list wip`, `list tested` |
+| In progress / verified / held | `list wip`, `list tested`, `list blocked`, `list undecided` |
 | One item | `get 12` (or `get BL-012`); also prints `Status:` and `Testing:` for items with a test step |
 | Start work (optional) | `start 12 ["branch/note"]` |
 | Close / mark implemented | `done 12 "commit abc1234"` — closes a plain item; an item with a test step goes to **done, awaiting test** instead |
 | Verified | `tested 12 "what was run and the result"` (closes it; only from awaiting test) |
 | Testing found a bug | `fail 12 "the bug found"` (back to in progress; works from awaiting test or closed). `reopen 12 "bug"` does the same |
 | Reopen a plain item | `reopen 12` |
+| Waits for a decision / is blocked | `decide 12 "the question"` (`[?]`), `block 12 "what it waits for"` (`[!]`, reason required); `resume 12 ["note"]` takes either back to open; `start` also works from both |
+| Add in another id series | `add "T" -s MED` (a file or project may hold several series, e.g. `DD-` and `MED-`; a bare number like `12` means the largest series, other series need the full id `MED-012`) |
 | Change | `set 12 -p P1`, `set 12 -t bug`, `set 12 --text "new title - detail"`, `set 12 --test "steps"` (adds/changes the test step; `--test ""` removes it) |
 | Show it as a page (`/backlog view`) | `view`, then publish with the Artifact tool using the `file_path`, `root`, `description` and `icon` it prints. Republish with the same `file_path` to keep one URL. Reply with the link and its counts line. The page has "Awaiting test" and "In progress" sections with each item's test step and history. |
 | Which store, current branch | `where` |
@@ -35,8 +37,8 @@ Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It
 
 ## Filling in an `add`
 
-- **Priority** `-p`: P0 crash/data loss · P1 significant pain · P2 normal improvement (default) · P3 nice-to-have.
-- **Type** `-t`: `bug` `task` `idea` `decision` `debt` (default `task`).
+- **Priority** `-p`: P0 crash/data loss · P1 significant pain · P2 normal improvement (default) · P3 nice-to-have · P4 someday (the lowest).
+- **Type** `-t`: `bug` `feature` `task` `idea` `decision` `debt` `perf` `docs` (default `task`).
 - **Title**: short and specific. **Detail**: one line on what is wrong, using only what the user or the conversation actually said — don't invent acceptance criteria. **Refs**: file paths with line numbers, so the next agent can jump straight in.
 - **Test** `--test`: only when the item needs verification after it is implemented (see below). Without it the item keeps the simple open → closed flow.
 - Take these from what the user said or from the conversation ("add the bug we just found"). Don't ask clarifying questions for a missing priority or type — use the defaults; the user can `set` it later.
@@ -54,7 +56,7 @@ The checkbox holds the state, so it is greppable; history stamps accumulate in o
 | failed testing → in progress | `[/]` | `- [/] BL-013 ... [done 2026-11-07 commit abc1] [failed 2026-11-08 crashes on empty dir] [test: ...]` |
 | tested (closed, verified) | `[x]` | `- [x] BL-013 ... [done 2026-11-08 commit def2] [tested 2026-11-08 4 passed] [test: ...]` |
 
-Plain items (no test step) stay `[ ]` → `[x] ... [done ...]` exactly as before. Grep unfinished work with `grep "^- \[[ /u]\]" BACKLOG.md` (older file headers say `\[ \]`, which misses `[/]` and `[u]` — prefer `list`). The `list` footer adds `in progress | untested | closed (tested)` counts once any item uses the lifecycle.
+Plain items (no test step) stay `[ ]` → `[x] ... [done ...]` exactly as before. Any unfinished item can also be held: `[?]` needs decision (`[needs-decision DATE question]`) or `[!]` blocked (`[blocked DATE reason]`), and `resume` adds `[resumed DATE note]`. Grep unfinished work with `grep "^- \[[ /u?!]\]" BACKLOG.md` (older file headers say `\[ \]`, which misses the other states — prefer `list`). The `list` footer adds `in progress | untested | closed (tested)` counts once any item uses the lifecycle.
 
 ### Writing testing instructions
 
