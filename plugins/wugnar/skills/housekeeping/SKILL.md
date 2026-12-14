@@ -179,6 +179,14 @@ This skill should also be invoked when the user says any of:
 
 ---
 
+## The shared setup is always pushed
+
+Cloud sessions only see what is on GitHub. When the run committed anything in the `claude-private`
+repository (`~/.claude` on the PC), this is the exception to "never push": read the diff against
+`origin/main`, run `python publish/publish.py --check` (a push to `main` also publishes the public
+repository), and only then `git pull --rebase` and `git push`. A failed check or a conflict stops
+the push; say so in the report. The same applies to nothing else.
+
 ## Multi-repo projects and pushing (suggestion)
 
 This skill only **commits**; it never pushes. That is fine for a one-repo project, but in a project that spans several repos work quietly piles up unpushed in the ones nobody was standing in.
