@@ -8,6 +8,11 @@ Testing lifecycle (only for items added with --test; plain items keep [ ] -> [x]
   [ ] open   [/] in progress   [u] done, awaiting test   [x] closed (tested if its last stamp is [tested ...])
   - [/] BL-013 P2 task | Title [+2026-11-07] [done 2026-11-07 abc1] [failed 2026-11-07 crash on empty dir] [test: run X; expect Y]
 History stamps ([wip|done|failed|tested DATE note]) accumulate in order; [test: ...] is always the last field.
+
+Remote store: when the project's CLAUDE.md says "- Backlog: enabled, remote `<project>`", the
+backlog lives on a server reached through backlog_* tools (see references/remote.md) and the file
+commands refuse to run. `where` says which store applies; `queue` and `pending` keep the changes
+that could not reach the server, to be sent later.
 """
 import argparse, datetime, os, re, subprocess, sys
 
@@ -27,6 +32,29 @@ TYPES = {"bug", "task", "idea", "decision", "debt"}
 TEST = re.compile(r" \[test: (.*)\]$")
 STAMPS = re.compile(r" \[(?:\+|(?:done|wip|failed|tested) )[^\]]*\]")
 STATE_NAMES = {" ": "open", "/": "in progress", "u": "untested", "x": "closed"}
+
+
+REMOTE = re.compile(r"^- Backlog: enabled, remote `([a-z0-9_]{1,100})`(?:.*?default branch `([^`]+)`)?", re.M)
+CONFIG_FILES = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "CLAUDE.local.md")
+PENDING = ".backlog-pending.jsonl"
+
+
+def remote_config(base):
+    """(project, default branch or '') when the project keeps its backlog in a remote store."""
+    for name in CONFIG_FILES:
+        p = os.path.join(base, name)
+        if os.path.isfile(p):
+            m = REMOTE.search(open(p, encoding="utf-8", errors="replace").read())
+            if m:
+                return m.group(1), m.group(2) or ""
+    return None
+
+
+def refuse_if_remote(base):
+    cfg = remote_config(base)
+    if cfg:
+        die(f"this project's backlog is in the remote store (project `{cfg[0]}`): use the backlog_* tools "
+            "(references/remote.md). If they are unavailable, keep the change with `bk.py queue` and say so.")
 
 
 def root():
@@ -163,6 +191,7 @@ def ensure_pointer(base):
 
 def cmd_init(a):
     base = root()
+    refuse_if_remote(base)
     if a.force_new:
         path, exists = os.path.join(base, "BACKLOG.md"), os.path.isfile(os.path.join(base, "BACKLOG.md"))
     else:
@@ -179,6 +208,7 @@ def cmd_init(a):
 
 def open_backlog(create=False):
     base = root()
+    refuse_if_remote(base)
     path, exists = locate(base)
     if not exists:
         if not create:
@@ -404,8 +434,13 @@ def cmd_view(a):
     import json, subprocess, tempfile
     if not os.path.isfile(SITE_BUILDER):
         die("`view` needs the review-site skill installed next to this one; every other command works without it")
-    path = open_backlog()
     base = root()
+    if a.file:  # an exported copy, e.g. from the remote store's backlog_export
+        path = os.path.abspath(a.file)
+        if not os.path.isfile(path):
+            die(f"{a.file} not found")
+    else:
+        path = open_backlog()
     name = os.path.basename(base.rstrip("/\\")) or "Project"
     lines = load(path)
     groups = {"untested": [], "in progress": [], "open": [], "closed": []}
@@ -465,7 +500,7 @@ def cmd_view(a):
                        + (f"{len(unt)} awaiting test, " if (unt or wip) else "") + f"{len(closed)} done.",
         "eyebrow": f"Backlog · {today()} · {unfinished} open",
         "headline": (f"{unfinished} open, {urgent} need attention now." if urgent else f"{unfinished} open, nothing urgent."),
-        "lede": "Read-only view of BACKLOG.md. Add, close and re-prioritise items with the /backlog skill, then refresh this page with /backlog view.",
+        "lede": "Read-only view of the backlog. Add, close and re-prioritise items with the /backlog skill, then refresh this page with /backlog view.",
         "theme": {"preset": "slate"},
         "tally": tally,
         "statuses": {"p0": {"label": "P0", "color": "red", "help": "crash or data loss."},
@@ -479,7 +514,7 @@ def cmd_view(a):
         "categories": {"task": {"label": "Task", "color": "accent"}, "idea": {"label": "Idea", "color": "purple"},
                        "decision": {"label": "Decision", "color": "amber"}, "debt": {"label": "Debt", "color": "blue"}},
         "sections": sections or [{"type": "callout", "heading": "Empty", "paragraphs": ["No items yet."]}],
-        "footer": f"Generated from {os.path.relpath(path, base)}.",
+        "footer": f"Generated from {os.path.basename(path) if a.file else os.path.relpath(path, base)}.",
     }
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
     work = os.path.join(tempfile.gettempdir(), "backlog-view", slug)
@@ -501,6 +536,54 @@ def cmd_view(a):
     print(f"[open: {unfinished} | P0+P1: {urgent}{extra} | done: {len(closed)}]")
 
 
+def cmd_where(a):
+    """Which store this project uses, and the current git branch."""
+    base = root()
+    out = subprocess.run(["git", "-C", base, "branch", "--show-current"], capture_output=True, text=True)
+    branch = out.stdout.strip() if out.returncode == 0 else ""
+    cfg = remote_config(base)
+    if cfg:
+        print(f"remote project={cfg[0]} default_branch={cfg[1] or '(ask the store)'} current_branch={branch or '(none)'}")
+    else:
+        cands = [p for p in ("BACKLOG.md", os.path.join("docs", "BACKLOG.md")) if os.path.isfile(os.path.join(base, p))]
+        print(f"file {cands[0] if cands else '(none yet: BACKLOG.md on the first add)'} current_branch={branch or '(none)'}")
+    p = os.path.join(base, PENDING)
+    if os.path.isfile(p):
+        n = sum(1 for ln in open(p, encoding="utf-8") if ln.strip())
+        print(f"pending: {n} change(s) waiting for the remote store - `bk.py pending` lists them; send them, then `bk.py pending --clear`")
+
+
+def cmd_queue(a):
+    """Keep one change for the remote store while it cannot be reached (one JSON line)."""
+    import json
+    try:
+        args = json.loads(a.args)
+    except ValueError as exc:
+        die(f"args must be a JSON object: {exc}")
+    if not isinstance(args, dict) or not re.fullmatch(r"backlog_[a-z_]+", a.tool):
+        die("usage: queue backlog_<tool> '{\"project\": ..., ...}'")
+    base = root()
+    entry = {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tool": a.tool, "args": args}
+    with open(os.path.join(base, PENDING), "a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    print(f"queued {a.tool} in {PENDING} (not in git). Say in your report that it waits for the remote store.")
+
+
+def cmd_pending(a):
+    p = os.path.join(root(), PENDING)
+    if not os.path.isfile(p):
+        print("nothing pending")
+        return
+    if a.clear:
+        os.remove(p)
+        print(f"removed {PENDING}")
+        return
+    with open(p, encoding="utf-8") as f:
+        for ln in f:
+            if ln.strip():
+                print(ln.rstrip())
+
+
 def main():
     ap = argparse.ArgumentParser(prog="bk.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -518,7 +601,11 @@ def main():
     p = sub.add_parser("list"); p.add_argument("filters", nargs="*")
     p.add_argument("-n", "--limit", type=int, default=30); p.set_defaults(fn=cmd_list)
 
-    p = sub.add_parser("view"); p.set_defaults(fn=cmd_view)
+    p = sub.add_parser("view"); p.add_argument("--file", help="build the page from this backlog file (e.g. a remote export)")
+    p.set_defaults(fn=cmd_view)
+    p = sub.add_parser("where"); p.set_defaults(fn=cmd_where)
+    p = sub.add_parser("queue"); p.add_argument("tool"); p.add_argument("args"); p.set_defaults(fn=cmd_queue)
+    p = sub.add_parser("pending"); p.add_argument("--clear", action="store_true"); p.set_defaults(fn=cmd_pending)
     p = sub.add_parser("get"); p.add_argument("id"); p.set_defaults(fn=cmd_get)
     p = sub.add_parser("start"); p.add_argument("id"); p.add_argument("note", nargs="?", default=""); p.set_defaults(fn=cmd_start)
     p = sub.add_parser("done"); p.add_argument("id"); p.add_argument("note", nargs="?", default=""); p.set_defaults(fn=cmd_done)

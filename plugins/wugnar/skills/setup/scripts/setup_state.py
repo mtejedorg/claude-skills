@@ -2,7 +2,7 @@
 
     python -I setup_state.py --root . [--init] [--missing mempalace,graphify]
 
-One line per item (MemPalace, graphify, Backlog):
+One line per item (MemPalace, graphify, Backlog; a Backlog recorded as remote needs no file):
   enabled | declined   recorded in the project's CLAUDE.md, nothing to ask
   record               already in use but not recorded: write it down, do not ask
   offer                missing: ask the user
@@ -122,8 +122,11 @@ def items(root, is_git, init, missing=()):
 
     rec = recorded.get("Backlog")
     found = next((p for p in ("BACKLOG.md", "docs/BACKLOG.md") if os.path.isfile(os.path.join(root, p))), None)
+    backlog_detail = next((m.group(3) for m in STATE_LINE.finditer(text) if m.group(1) == "Backlog"), "")
     if rec == "declined":
         out.append(("Backlog", rec, ""))
+    elif rec and "remote `" in backlog_detail:  # kept in the remote store, no file expected
+        out.append(("Backlog", "enabled", "remote store"))
     elif rec and not found:
         out.append(("Backlog", "incomplete", "recorded as enabled, no BACKLOG.md found (check the recorded path)"))
     elif rec:

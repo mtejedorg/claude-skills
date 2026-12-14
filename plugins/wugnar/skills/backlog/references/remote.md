@@ -1,0 +1,58 @@
+# Remote store
+
+Some projects keep their backlog on a server instead of in `BACKLOG.md`: one store for every
+project, each item on a git branch, so filing or closing an item needs no commit, branch switch
+or merge. The project's CLAUDE.md says so:
+
+```markdown
+- Backlog: enabled, remote `<project>` (default branch `<branch>`)
+```
+
+The store is reached through MCP tools named `backlog_*` (a connector may add a prefix to the
+names). This skill does not say where the server is: the session either has the tools or not.
+A server that offers them: any MCP server with the tool contract below (one implementation is a
+small SQLite service with an append-only history table).
+
+## Commands
+
+Same model as the file: same IDs, states (`[ ] [/] [u] [x]`), stamps and output lines, plus a
+`[branch <name>]` field. Pass `project` (the name in the CLAUDE.md line) to every tool.
+
+| File command | Tool |
+|---|---|
+| `add "T" "detail" -p P1 -t bug -r path:1 --test "..."` | `backlog_add(project, title, detail, prio, type, refs, test, branch)` |
+| `list [filters]` / `list -n 5` | `backlog_list(project, filters, branch, limit)`; same filter words |
+| `get 12` | `backlog_get(project, "12")` |
+| `start` / `done` / `tested` / `fail` / `reopen` | `backlog_update(project, id, action, note)` |
+| `set 12 -p P1 --text ... --test ...` | `backlog_set(project, id, prio, type, text, test, branch)` |
+| `view` | `backlog_export(project)` → write it to a temp file → `bk.py view --file <that file>` |
+| `init` | `backlog_init(project, default_branch)`; an existing `BACKLOG.md` goes in with `backlog_import` (dry run first, then `apply`), only into an empty project |
+| (none) | `backlog_projects()`, `backlog_branches(project)`, `backlog_merge(project, from_branch, into_branch)` |
+
+## Branches
+
+- A new item goes on the branch where its change will be made. Run `bk.py where`: on the default
+  branch, leave `branch` empty; on a feature or work branch, pass it when the item belongs to
+  that branch's work. A project-wide follow-up stays on the default branch.
+- `list` shows every branch; narrow with `branch` when the user asks about one.
+- After a git merge of branch A into B: `backlog_merge(project, A, B)` moves A's unfinished items
+  to B (closed ones keep A as a record). Housekeeping does this when it sees a merge.
+
+## Memory link
+
+When the session also has a project memory (MemPalace), link by ID, never by copy:
+- `get`: also search the memory for the item ID (and the project's wing) and list the decisions
+  that mention it.
+- A decision recorded in memory names the item ID it came from (`<project> BL-212`).
+- When a `decision` item closes, file its outcome in memory with the ID (housekeeping does this).
+
+## When the store cannot be reached
+
+The tools are missing, or a call fails twice with a connection or "unavailable" error:
+- Reads: say in one line that the backlog is unavailable in this session; do not fall back to an
+  old `BACKLOG.md`.
+- Writes: keep each change with `bk.py queue backlog_<tool> '<the JSON arguments>'` (a git-ignored
+  `.backlog-pending.jsonl` in the project) and list it in the final report. In a cloud session
+  that file dies with the container, so the report line is the real record.
+- Next session that reaches the store: `bk.py where` shows the count; `bk.py pending` lists the
+  changes; send them in order, then `bk.py pending --clear`.

@@ -41,7 +41,7 @@ have (offer it only as below).
 |---|---|
 | MemPalace | Decisions and lessons kept and searchable in later sessions |
 | graphify | A code graph for structure questions, built by the server from pushed commits |
-| Backlog | One file of open work that any agent can read |
+| Backlog | One list of open work that any agent can read (a file, or the remote store) |
 | Shared agents | A role defined once; the project only adds a facts file |
 | Skill facts | A shared skill (audit architecture or feedback, balance) learns this project's docs, commands and rules |
 
@@ -54,7 +54,7 @@ other rule). One line per answered item, exactly in this form, because the scrip
 ## Housekeeping
 - MemPalace: enabled, wing `name`
 - graphify: declined (YYYY-MM-DD)
-- Backlog: enabled, `docs/BACKLOG.md`
+- Backlog: enabled, `docs/BACKLOG.md`      (or: enabled, remote `name` (default branch `develop`))
 - Test command: <command, if the project has one>
 - Push: <policy, only if the user states one>
 ```
@@ -104,7 +104,20 @@ Never write a server's address or token into a skill, a project file or a reply.
 block in `.git/hooks/post-commit` and `post-checkout` (delete the file if it holds nothing else).
 
 **Backlog**
-- `python "<skill>/../backlog/bk.py" init`, then record the path it printed.
+
+Two stores (the backlog skill's `references/remote.md` has the details):
+- **File** (default, and the only choice when this session has no `backlog_*` tools):
+  `python "<skill>/../backlog/bk.py" init`, then record the path it printed.
+- **Remote store**, offered only when `backlog_*` tools are available: ask which one, saying the
+  remote store keeps every project's backlog by branch with no commits. On a yes:
+  1. `backlog_projects`: reuse the project if it is there; otherwise the project name in lower
+     case with underscores, and the default branch (the one the work merges into).
+  2. An existing `BACKLOG.md`: `backlog_import` dry run, show the counts, `apply` only after a yes.
+     Then replace the file with a two-line note that the backlog is in the remote store (git
+     keeps the old file). No file: `backlog_init`.
+  3. Record ``- Backlog: enabled, remote `<project>` (default branch `<branch>`)`` and add
+     `.backlog-pending.jsonl` to `.gitignore`. Remove any CLAUDE.md rules about merging or
+     stamping the backlog file, after the user agrees.
 
 **Shared agents**
 1. **Facts files.** Each shared role reads `.claude/facts/<role>.md`; the architect's is

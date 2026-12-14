@@ -63,6 +63,13 @@ Every housekeeping run includes the backlog, without being asked, and does three
 3. Report the pending-test batch count.
 4. The backlog change goes in the housekeeping commit (Step 5). If another session has uncommitted edits in the file, do not touch it and say so.
 
+**Remote store** (CLAUDE.md says ``Backlog: enabled, remote `<project>` ``; see the backlog skill's `references/remote.md`): the same three checks and steps 1 to 3, through the `backlog_*` tools, and nothing to commit (step 4 does not apply). In addition:
+- Cross-check: `backlog_export` to a temp file, then `backlog_check.py --root . --file <that file>`.
+- A merge this session made or saw (including a fast-forward): `backlog_merge(project, <merged branch>, <target>)`, and say how many items moved.
+- Changes queued while the store was down (`bk.py where` shows a count): send them, then `bk.py pending --clear`.
+- A `decision` item closed this session: file its outcome in MemPalace (Step 2) with the item ID.
+- Store unreachable: queue the changes (`bk.py queue`) and put one line in the report.
+
 No backlog in the project: `/setup` creates one; housekeeping never does.
 
 ---

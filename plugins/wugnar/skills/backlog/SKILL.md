@@ -10,6 +10,8 @@ allowed-tools: Bash(python *bk.py *), Artifact
 
 A backlog is one markdown file, one line per item. A helper script does all file work, so each operation is **one Bash call** — do not read or edit `BACKLOG.md` yourself, and never dump the whole file into context (it can get long; the script already prints only what you need).
 
+**Where the backlog lives.** By default it is the `BACKLOG.md` file below. A project can instead keep it in a remote store (a server shared by every project, split by branch), recorded in its CLAUDE.md as ``- Backlog: enabled, remote `<project>` (default branch `<branch>`)``. When unsure, run `bk.py where` first: it prints `file ...` or `remote project=... current_branch=...` and any changes still waiting for the store. For `remote`, read `references/remote.md` and use the `backlog_*` tools it names instead of the commands below; nothing else in this file changes (same states, lines, priorities and rules). The file commands refuse to run in a remote project.
+
 Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It finds the project root, creates `BACKLOG.md` on the first `add`, picks the next ID, and prints the resulting line.
 
 | User wants | Command |
@@ -28,6 +30,7 @@ Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It
 | Reopen a plain item | `reopen 12` |
 | Change | `set 12 -p P1`, `set 12 -t bug`, `set 12 --text "new title - detail"`, `set 12 --test "steps"` (adds/changes the test step; `--test ""` removes it) |
 | Show it as a page (`/backlog view`) | `view`, then publish with the Artifact tool using the `file_path`, `root`, `description` and `icon` it prints. Republish with the same `file_path` to keep one URL. Reply with the link and its counts line. The page has "Awaiting test" and "In progress" sections with each item's test step and history. |
+| Which store, current branch | `where` |
 | Set up explicitly | `init` (also adds a one-line pointer to AGENTS.md/CLAUDE.md so other agents find it) |
 
 ## Filling in an `add`
