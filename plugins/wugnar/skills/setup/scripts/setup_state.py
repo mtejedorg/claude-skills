@@ -1,6 +1,6 @@
 """Read-only: what is set up in this project?
 
-    python -I setup_state.py --root . [--init]
+    python -I setup_state.py --root . [--init] [--missing mempalace,graphify]
 
 One line per item (MemPalace, graphify, Backlog):
   enabled | declined   recorded in the project's CLAUDE.md, nothing to ask
@@ -8,9 +8,13 @@ One line per item (MemPalace, graphify, Backlog):
   offer                missing: ask the user
   incomplete           in use, a part is missing: offer only that part
   n/a                  does not apply (not recorded, not asked)
+  unavailable          this session has no tools for it (--missing): skip it, offer and
+                       install nothing; the project's recorded choice stays as it is
 Then the tool install state.
 
---init treats declined items as not asked. It never writes anything.
+--init treats declined items as not asked. --missing names the items whose tools this session
+lacks (no `mempalace_*` tools; no `graph` tools and no graphify install); the caller knows its
+tools, this script cannot see claude.ai connectors. It never writes anything.
 """
 import argparse
 import importlib.util
@@ -103,12 +107,15 @@ def graph_parts(root, is_git):
     return missing
 
 
-def items(root, is_git, init):
+def items(root, is_git, init, missing=()):
     text = config_text(root)
     recorded = {m.group(1): m.group(2) for m in STATE_LINE.finditer(text)}
     if init:
         recorded = {k: v for k, v in recorded.items() if v != "declined"}
     out = []
+    # In a cloud session nothing installed survives the container, so the graph can only be
+    # the server's (the `graph` connector): never ask for a local graph, hook or ignore entry.
+    cloud = bool(os.environ.get("CLAUDE_CODE_REMOTE"))
 
     rec = recorded.get("MemPalace")
     wing = WING.search(text) if re.search("mempalace", text, re.I) else None
@@ -126,7 +133,7 @@ def items(root, is_git, init):
     detail = next((m.group(3) for m in STATE_LINE.finditer(text) if m.group(1) == "graphify"), "")
     if rec == "declined":
         out.append(("graphify", rec, ""))
-    elif (rec and "server" in detail) or graph_server():
+    elif (rec and "server" in detail) or graph_server() or (cloud and rec):
         # a graph server builds from GitHub: the clone needs no graph, hook or ignore entry
         out.append(("graphify", "enabled" if rec else "record", "" if rec else "enabled, server"))
     elif rec or has_graph:
@@ -152,20 +159,31 @@ def items(root, is_git, init):
         out.append(("Backlog", "record", f"enabled, `{found}`"))
     else:
         out.append(("Backlog", "offer", "no BACKLOG.md"))
-    return out
+    # A tool this session lacks makes its item unavailable, whatever the project recorded,
+    # except a declined item, which stays declined.
+    gone = {"mempalace": "MemPalace", "graphify": "graphify"}
+    unavailable = {gone[m] for m in missing if m in gone}
+    return [(name, "unavailable", "no tools in this session; the recorded choice stays")
+            if name in unavailable and status not in ("declined", "n/a") else (name, status, detail)
+            for name, status, detail in out]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=".")
     ap.add_argument("--init", action="store_true")
+    ap.add_argument("--missing", default="", help="comma list: mempalace, graphify")
     a = ap.parse_args()
+    missing = [m.strip().lower() for m in a.missing.split(",") if m.strip()]
+    bad = [m for m in missing if m not in ("mempalace", "graphify")]
+    if bad:
+        sys.exit(f"--missing: unknown item(s) {', '.join(bad)}; use mempalace, graphify")
     rc, top = git(a.root, "rev-parse", "--show-toplevel")
     is_git = rc == 0
     root = top if is_git else os.path.abspath(a.root)
     if not is_git:
         print("NOTE not a git repository")
-    for name, status, detail in items(root, is_git, a.init):
+    for name, status, detail in items(root, is_git, a.init, missing):
         print(f"{name}: {status}" + (f" ({detail})" if detail else ""))
     print(f"tools: graphify {installed('graphify')}; mempalace {installed('mempalace')}; "
           f"mempalace MCP {mempalace_mcp(root)}")

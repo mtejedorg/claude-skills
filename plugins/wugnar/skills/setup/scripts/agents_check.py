@@ -1,4 +1,6 @@
-"""Check that a project is wired to the shared agents. Usage: python agents_check.py [project]"""
+"""Check that a project is wired to the shared agents and to the skills that read project facts.
+Usage: python agents_check.py [project]"""
+import json
 import re
 import subprocess
 import sys
@@ -19,11 +21,27 @@ def shared_roles() -> set[str]:
     return set()
 
 
+def skill_facts() -> dict[str, Path]:
+    """Facts files the skills ask for: skills/<skill>/assets/facts.template.md -> <skill>.md and
+    skills/<skill>/<part>/assets/facts.template.md -> <skill>-<part>.md."""
+    skills = Path(__file__).resolve().parents[2]
+    found = {}
+    for template in sorted(skills.glob("*/assets/facts.template.md")):
+        found[template.parents[1].name] = template
+    for template in sorted(skills.glob("*/*/assets/facts.template.md")):
+        found[f"{template.parents[2].name}-{template.parents[1].name}"] = template
+    return found
+
+
+def section_headings(path: Path) -> list[str]:
+    return re.findall(r"^##\s+(.+?)\s*$", path.read_text(encoding="utf-8", errors="replace"), re.M)
+
+
 def git_ok(root: Path, *args: str) -> bool:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True).returncode == 0
 
 
-def check(root: Path, roles: set[str] | None = None) -> list[tuple[str, str]]:
+def check(root: Path, roles: set[str] | None = None, skills: dict[str, Path] | None = None) -> list[tuple[str, str]]:
     results = []
     add = lambda level, text: results.append((level, text))
     claude = root / ".claude"
@@ -38,7 +56,23 @@ def check(root: Path, roles: set[str] | None = None) -> list[tuple[str, str]]:
         for heading, needed in REQUIRED_HEADINGS.items():
             if heading not in headings:
                 add("FAIL" if needed else "WARN", f".claude/facts/architect.md: no '{heading}' section")
-    known = {FACTS_NAME.get(role, role) for role in roles}
+    skills = skill_facts() if skills is None else skills
+    for name, template in skills.items():
+        facts = claude / "facts" / f"{name}.md"
+        if not facts.exists():
+            add("INFO", f"{name}: no .claude/facts/{name}.md (optional; create it from {template.relative_to(template.parents[3])} when the project wants it)")
+            continue
+        have = {h.lower() for h in section_headings(facts)}
+        for heading in section_headings(template):
+            if heading.lower() not in have:
+                add("FAIL", f".claude/facts/{name}.md: no '{heading}' section (the skill reads it; write 'none' if it does not apply)")
+        if (template.parent / "checks.template.json").exists():
+            checks = claude / "facts" / name / "checks.json"
+            try:
+                json.loads(checks.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                add("FAIL", f".claude/facts/{name}/checks.json: {'missing' if isinstance(e, OSError) else 'not valid JSON'}")
+    known = {FACTS_NAME.get(role, role) for role in roles} | set(skills)
     for facts in sorted((claude / "facts").glob("*.md")):
         relative = f".claude/facts/{facts.name}"
         if roles and facts.stem not in known:
@@ -63,7 +97,8 @@ def main() -> None:
     for level, text in results:
         print(f"{level}  {text}")
     failed = sum(level == "FAIL" for level, _ in results)
-    print(f"{root.name}: {failed} failures, {len(results) - failed} warnings")
+    warned = sum(level == "WARN" for level, _ in results)
+    print(f"{root.name}: {failed} failures, {warned} warnings")
     sys.exit(1 if failed else 0)
 
 

@@ -16,16 +16,18 @@ Run this at the end of any coding session (or whenever the user says "commit and
 
 ## Step 0 — State of the project
 
-`<skill>` is the folder of this file.
+`<skill>` is the folder of this file. Pass `--missing` as the setup skill says: `mempalace`
+when this session has no `mempalace_*` tools, `graphify` when it has no `graph` tool and
+`python -m graphify` does not run.
 
 ```bash
 python -I "<skill>/scripts/run_needed.py" --root .
-python -I "<skill>/../setup/scripts/setup_state.py" --root .
+python -I "<skill>/../setup/scripts/setup_state.py" --root . [--missing ...]
 ```
 
 1. Housekeeping sets nothing up. If the second command prints `offer`, `incomplete` or `record` lines, name them in the report and point to `/setup`.
 2. `RUN not-needed` and this session has no unfiled decision or lesson: say so and stop.
-3. A `declined` item has its step below skipped (Backlog: 1b; MemPalace: 2; graphify: 3). Committing always runs.
+3. A `declined` or `unavailable` item has its step below skipped (Backlog: 1b; MemPalace: 2; graphify: 3), with one line in the report for `unavailable`. Committing always runs.
 
 Order of a run: 0 state, 1 work commits, 1b backlog, 2 MemPalace, 3 graph, 4 CLAUDE.md, 5 housekeeping commit.
 

@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up a project for the way I work with Claude Code, or check that it is set up correctly - MemPalace, graphify, the backlog and the shared agents. Use it for "/setup", "set up this project", "is this project configured?", "are the agents well configured?", "why is the old code-architect still being used?", turning on something declined before, or after creating a new project.
+description: Set up a project for the way I work with Claude Code, or check that it is set up correctly - MemPalace, graphify, the backlog, the shared agents and the project facts that shared skills read. Use it for "/setup", "set up this project", "is this project configured?", "are the agents well configured?", "why is the old code-architect still being used?", turning on something declined before, or after creating a new project.
 argument-hint: "[check | init] [project path]"
 ---
 
@@ -8,8 +8,12 @@ argument-hint: "[check | init] [project path]"
 
 Run both checks first. They are read-only. `<skill>` is the folder of this file.
 
+First look at this session's own tools: the script cannot see claude.ai connectors. Pass
+`--missing mempalace` when no `mempalace_*` tool is available, and `--missing graphify` when
+there is no `graph` tool and `python -m graphify` does not run (both: `--missing mempalace,graphify`).
+
 ```bash
-python -I "<skill>/scripts/setup_state.py" --root <project>   # add --init with `init`
+python -I "<skill>/scripts/setup_state.py" --root <project> [--missing ...]   # add --init with `init`
 python "<skill>/scripts/agents_check.py" <project>            # only if it has .claude/
 ```
 
@@ -20,8 +24,11 @@ python "<skill>/scripts/agents_check.py" <project>            # only if it has .
 | `init` | As no argument, and declined items are asked again |
 
 `setup_state.py` lines: `offer` and `incomplete` are asked, `record` is written down without
-asking, `declined` is left alone. `agents_check.py` lines: `FAIL` means a shared agent will
-not work as intended, `WARN` is worth a look.
+asking, `declined` is left alone. `unavailable` is skipped with one line in the report: offer and
+install nothing for it in this session (in a cloud container an install would not survive) and
+leave the project's recorded choice as it is. `agents_check.py` lines: `FAIL` means a shared agent or a skill will
+not work as intended, `WARN` is worth a look, `INFO` names a skill facts file the project does not
+have (offer it only as below).
 
 ## Ask
 
@@ -36,6 +43,7 @@ not work as intended, `WARN` is worth a look.
 | graphify | A code graph for structure questions, rebuilt by a git hook, no LLM |
 | Backlog | One file of open work that any agent can read |
 | Shared agents | A role defined once; the project only adds a facts file |
+| Skill facts | A shared skill (audit architecture or feedback, balance) learns this project's docs, commands and rules |
 
 ## Record
 
@@ -65,7 +73,7 @@ anything:
 
 1. The `mempalace_*` tools are already available (MCP server or claude.ai connector): nothing
    to install or register. Go to the wing.
-2. The user has a memory server (their global `CLAUDE.md` says so, or `MEMPALACE_URL` is set):
+2. The user has a memory server (their global `CLAUDE.md` or `~/.claude/rules/` say so, or `MEMPALACE_URL` is set):
    connect to it, and install no local MemPalace, which would split the memory in two.
    - PC: give the user this command to run themselves, so the token never enters the chat:
      `claude mcp add --scope user --transport http mempalace <url> --header "Authorization: Bearer <token>"`
@@ -119,6 +127,28 @@ New tools appear in the next session: record the wing now, file the first drawer
 3. **Routing.** Update the project's routing table so it names the shared agent.
 4. **Cloud.** The cloud only sees committed files. If `.claude/` is ignored, say so and ask
    before un-ignoring: in a public repository that publishes the facts file.
+
+**Skill facts**
+
+Some shared skills keep the method and read what is particular to a project from
+`.claude/facts/<skill>.md` (for a part of a skill, `<skill>-<part>.md`), made from the skill's
+`assets/facts.template.md`. `agents_check.py` lists each one as `INFO` when it is missing and
+`FAIL` when a section of the template is missing from it.
+
+1. Offer a missing one only in `init`, when the user asks for that skill here, or when the project
+   already holds what it would describe (rules docs with IDs, a capture driver, a balance tool).
+   Do not ask about every skill on every run.
+2. Fill it from the project's CLAUDE.md, docs, tools and memory; ask the user for what none of
+   them says. Keep every section of the template; write `none` where one does not apply yet.
+   Facts only: paths, commands, rule IDs, numbers, names. How the skill works stays in the skill.
+3. If the skill's `assets/` also has other templates (the architecture audit's
+   `checks.template.json`), copy them into `.claude/facts/<skill>/` and fill them the same way.
+   For the architecture checks, run the skill's script once and save the first baseline only
+   after the user has seen the counts.
+4. Anything the project kept in its own copy of the skill moves into the facts file, the copy is
+   deleted after the user agrees, and the project's CLAUDE.md names the shared skill.
+5. A `FAIL` on an existing file: add the missing section, from the project's sources or with
+   `none`, and say what you added.
 
 ## Finish
 

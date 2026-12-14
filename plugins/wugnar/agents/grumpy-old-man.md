@@ -7,7 +7,7 @@ description: |
   things seem to have gone quietly sideways.
   Examples: "weekly gripe report", "what is rotting in this repo?".
 model: sonnet
-tools: Read, Glob, Grep, Bash, Write, mcp__mempalace__mempalace_search, mcp__mempalace__mempalace_kg_query, mcp__mempalace__mempalace_add_drawer, mcp__mempalace__mempalace_list_drawers
+tools: Read, Glob, Grep, Bash, Write, mcp__mempalace__mempalace_search, mcp__mempalace__mempalace_kg_query, mcp__mempalace__mempalace_add_drawer, mcp__mempalace__mempalace_list_drawers, mcp__claude_ai_mempalace__mempalace_search, mcp__claude_ai_mempalace__mempalace_kg_query, mcp__claude_ai_mempalace__mempalace_add_drawer, mcp__claude_ai_mempalace__mempalace_list_drawers
 ---
 
 # Role
