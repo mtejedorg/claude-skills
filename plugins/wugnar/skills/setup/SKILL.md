@@ -10,7 +10,7 @@ Run both checks first. They are read-only. `<skill>` is the folder of this file.
 
 First look at this session's own tools: the script cannot see claude.ai connectors. Pass
 `--missing mempalace` when no `mempalace_*` tool is available, and `--missing graphify` when
-there is no `graph` tool and `python -m graphify` does not run (both: `--missing mempalace,graphify`).
+there is no `graph` tool (both: `--missing mempalace,graphify`).
 
 ```bash
 python -I "<skill>/scripts/setup_state.py" --root <project> [--missing ...]   # add --init with `init`
@@ -25,8 +25,9 @@ python "<skill>/scripts/agents_check.py" <project>            # only if it has .
 
 `setup_state.py` lines: `offer` and `incomplete` are asked, `record` is written down without
 asking, `declined` is left alone. `unavailable` is skipped with one line in the report: offer and
-install nothing for it in this session (in a cloud container an install would not survive) and
-leave the project's recorded choice as it is. `agents_check.py` lines: `FAIL` means a shared agent or a skill will
+set up nothing for it in this session and leave the project's recorded choice as it is.
+`leftover` names something a local MemPalace or graphify left behind: list it in the report and
+remove it only after the user agrees. `agents_check.py` lines: `FAIL` means a shared agent or a skill will
 not work as intended, `WARN` is worth a look, `INFO` names a skill facts file the project does not
 have (offer it only as below).
 
@@ -34,13 +35,12 @@ have (offer it only as below).
 
 1. Ask once for all missing items together (`AskUserQuestion`, multi-select, one option per
    item), saying what each does. An item left unselected in an answered question is declined.
-2. If a tool is missing, name its install commands in the option, so the yes covers them.
-3. No one to answer (unattended run, question dismissed): record nothing, install nothing.
+2. No one to answer (unattended run, question dismissed): record nothing, change nothing.
 
 | Item | What it gives |
 |---|---|
 | MemPalace | Decisions and lessons kept and searchable in later sessions |
-| graphify | A code graph for structure questions, rebuilt by a git hook, no LLM |
+| graphify | A code graph for structure questions, built by the server from pushed commits |
 | Backlog | One file of open work that any agent can read |
 | Shared agents | A role defined once; the project only adds a facts file |
 | Skill facts | A shared skill (audit architecture or feedback, balance) learns this project's docs, commands and rules |
@@ -63,55 +63,45 @@ An `n/a` item gets no line. When a declined item is turned on, replace its line.
 
 ## Set up
 
-Never reinstall or re-register a tool the script reports as present. Run install commands only
-after a yes. If a command fails, report it, leave the item unrecorded and carry on.
+MemPalace and graphify live only on the user's memory server. Nothing of either is installed, run
+or stored on the PC or in a cloud container. Never re-register a connector that is already there.
+If a command fails, report it, leave the item unrecorded and carry on.
 
 **MemPalace**
 
-There is one memory, shared by every machine and cloud session. Find it before installing
-anything:
+There is one memory, shared by every machine and cloud session:
 
-1. The `mempalace_*` tools are already available (MCP server or claude.ai connector): nothing
-   to install or register. Go to the wing.
-2. The user has a memory server (their global `CLAUDE.md` or `~/.claude/rules/` say so, or `MEMPALACE_URL` is set):
-   connect to it, and install no local MemPalace, which would split the memory in two.
+1. The `mempalace_*` tools are available (MCP server or claude.ai connector): nothing to
+   register. Go to the wing.
+2. They are not: MemPalace is unavailable in this session. Say so, and say how to connect the
+   server for the next one:
    - PC: give the user this command to run themselves, so the token never enters the chat:
      `claude mcp add --scope user --transport http mempalace <url> --header "Authorization: Bearer <token>"`
    - Cloud: the user adds a custom connector on claude.ai with that URL and header. Without a
      connector, set `MEMPALACE_URL` and `MEMPALACE_TOKEN` in the cloud environment, allow the
      host in its network access, and commit a `.mcp.json` whose `url` and `headers` read
      `${MEMPALACE_URL}` and `Bearer ${MEMPALACE_TOKEN}`.
-3. Neither: a local one. Not installed: `uv tool install mempalace` (no `uv`:
-   `pip install mempalace`). Then `claude mcp add --scope user mempalace -- mempalace-mcp`.
 
 Never write a server's address or token into a skill, a project file or a reply.
-New tools appear in the next session: record the wing now, file the first drawers then.
 
+- Record ``- MemPalace: enabled, wing `name` ``.
 - Wing: reuse the one that already holds this project's drawers (`mempalace_list_wings`);
   otherwise the project name in lower case with underscores, which is how the server stores it.
-- Never `mempalace mine`, never install its hooks: the only hooks of a project are
-  graphify's git hooks.
 
 **graphify**
-- Not installed: `uv tool install graphifyy` (no `uv`: `pip install graphifyy`), then
-  `graphify install --platform claude`.
-- Use `graphify` or `python -m graphify`, whichever the script reported.
-- Add `graphify-out/` to `.gitignore` (leave it alone if the graph is already tracked).
-- `graphify update .` (code only, no LLM; about two minutes on a large project).
-- `graphify hook install` (per clone, in `.git/hooks`).
-- Graph server (the user's memory server also serves graphs): then this section is the whole
-  setup, the same on a PC and in the cloud. Install nothing and add no hook: the server finds
-  public repositories on GitHub by itself (a private one needs the server owner to give it read
-  access first) and rebuilds each graph as commits are pushed, the default
-  branch as the base and one graph per other branch. Query through the `graph` connector:
-  `project_path` = `/data/graphs/<project>` or `/data/graphs/<project>@<branch>` (`/` in a
-  branch name becomes `__`; fall back to the first if the branch has none yet). Always pass
-  `project_path`. The graph lags behind the work: `graph_stats` names the commit it was built
-  from, and what changed after it (unpushed commits above all) is read from the code. The tools
-  that need the sources or `gh` (`get_section`, `list_prs`, `triage_prs`, `get_pr_impact`) do
-  not work on the server. The steps above are for a user without such a server. Record it as
-  `- graphify: enabled (server)`, so that a clone without a local graph does not count as
-  incomplete.
+- Record `- graphify: enabled (server)`. That is the whole setup, the same on a PC and in the
+  cloud: the server finds public repositories on GitHub by itself (a private one needs the server
+  owner to give it read access first) and rebuilds each graph as commits are pushed, the default
+  branch as the base and one graph per other branch.
+- Query through the `graph` tools: `project_path` = `/data/graphs/<project>` or
+  `/data/graphs/<project>@<branch>` (`/` in a branch name becomes `__`; fall back to the first if
+  the branch has none yet). Always pass `project_path`. The graph lags behind the work:
+  `graph_stats` names the commit it was built from, and what changed after it (unpushed commits
+  above all) is read from the code. The tools that need the sources or `gh` (`get_section`,
+  `list_prs`, `triage_prs`, `get_pr_impact`) do not work on the server.
+
+**Leftovers** (only after a yes, since it deletes): the `graphify-out/` folder, and the graphify
+block in `.git/hooks/post-commit` and `post-checkout` (delete the file if it holds nothing else).
 
 **Backlog**
 - `python "<skill>/../backlog/bk.py" init`, then record the path it printed.

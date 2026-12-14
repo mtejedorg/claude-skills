@@ -2,7 +2,7 @@
 
 Usage: python pointer_check.py --wing <wing> --repo <repo root> [--out report.txt]
 
-Reads the memory server when one is configured (see remote_server), otherwise the local palace.
+Reads the memory server (see remote_server); there is no local palace.
 
 Lists drawers (never edits them) with a pointer that no longer resolves, so a human or a curation agent can
 update or invalidate them. A path counts as found if it exists relative to the repo root or if any tracked file
@@ -28,7 +28,7 @@ def git(repo, *args):
 
 
 def remote_server():
-    """(url, headers) of the memory server, or None when MemPalace is local.
+    """(url, headers) of the memory server, or None when none is configured here.
 
     Environment (cloud): MEMPALACE_URL and MEMPALACE_TOKEN. Otherwise the HTTP `mempalace`
     server registered in ~/.claude.json (PC). Neither value is ever printed.
@@ -83,8 +83,8 @@ def remote_tools(url, headers):
 def drawer_tools():
     server = remote_server()
     if not server:
-        from mempalace.mcp_server import tool_get_drawer, tool_list_drawers  # read-only
-        return tool_list_drawers, tool_get_drawer
+        sys.exit("no memory server configured here (MEMPALACE_URL and MEMPALACE_TOKEN, or an HTTP "
+                 "mempalace entry in ~/.claude.json)")
     call = remote_tools(*server)
     return (lambda **a: call("mempalace_list_drawers", **a),
             lambda drawer_id: call("mempalace_get_drawer", drawer_id=drawer_id))

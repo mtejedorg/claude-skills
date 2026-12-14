@@ -1,14 +1,14 @@
 ---
 name: housekeeping
-description: "End-of-session knowledge sync: commit any uncommitted changes, bring the backlog up to date, update MemPalace with decisions made this session, check the graphify graph. Setting a project up is the setup skill. Trigger: /housekeeping or /hk"
+description: "End-of-session knowledge sync: commit any uncommitted changes, bring the backlog up to date, update MemPalace with decisions made this session. Setting a project up is the setup skill. Trigger: /housekeeping or /hk"
 argument-hint: "[brief description of what this session did]"
 ---
 
 # /housekeeping — End-of-Session Sync
 
-Run this at the end of any coding session (or whenever the user says "commit and update memory"). It commits the session's work, files what was decided in MemPalace, and says whether the graphify graph needs an update.
+Run this at the end of any coding session (or whenever the user says "commit and update memory"). It commits the session's work, and files what was decided in MemPalace.
 
-**Project overrides:** if the project's CLAUDE.md has a "Housekeeping" section (test command, MemPalace wing/rooms, what counts as structural, graph stats), follow it wherever it differs from the generic steps below. Project-specific details live there, not in this skill.
+**Project overrides:** if the project's CLAUDE.md has a "Housekeeping" section (test command, MemPalace wing/rooms), follow it wherever it differs from the generic steps below. Project-specific details live there, not in this skill.
 
 **Who does what.** The session that did the work decides: which files are its own, how they group into commits, the commit messages, what is worth a drawer. The mechanical git work in Step 1 goes to a `haiku` agent (`developer-haiku`, or any agent with `model: "haiku"`) when it is more than two or three commands; MemPalace and the report stay in the session, because only it knows what was decided. Routine work needs no larger model.
 
@@ -17,8 +17,7 @@ Run this at the end of any coding session (or whenever the user says "commit and
 ## Step 0 — State of the project
 
 `<skill>` is the folder of this file. Pass `--missing` as the setup skill says: `mempalace`
-when this session has no `mempalace_*` tools, `graphify` when it has no `graph` tool and
-`python -m graphify` does not run.
+when this session has no `mempalace_*` tools, `graphify` when it has no `graph` tool.
 
 ```bash
 python -I "<skill>/scripts/run_needed.py" --root .
@@ -27,7 +26,7 @@ python -I "<skill>/../setup/scripts/setup_state.py" --root . [--missing ...]
 
 1. Housekeeping sets nothing up. If the second command prints `offer`, `incomplete` or `record` lines, name them in the report and point to `/setup`.
 2. `RUN not-needed` and this session has no unfiled decision or lesson: say so and stop.
-3. A `declined` or `unavailable` item has its step below skipped (Backlog: 1b; MemPalace: 2; graphify: 3), with one line in the report for `unavailable`. Committing always runs.
+3. A `declined` or `unavailable` item has its step below skipped (Backlog: 1b; MemPalace: 2), with one line in the report for `unavailable`. Committing always runs.
 
 Order of a run: 0 state, 1 work commits, 1b backlog, 2 MemPalace, 3 graph, 4 CLAUDE.md, 5 housekeeping commit.
 
@@ -76,7 +75,7 @@ MemPalace answers "why" and "what was decided" in a later session. It is only us
 
 Use the wing and rooms the project's CLAUDE.md names. If it names none, call `mempalace_list_wings` and use the wing that already holds this project's drawers, not a new one. A second name (`MyGame` next to `my_game`) splits the project's memory in two. A memory server stores names in lower case with underscores, and its filters also match the hyphenated spelling, so `my-game` in a CLAUDE.md and `my_game` in the listing are one wing. If no wing exists yet, create one in that form and propose adding its name to the project's CLAUDE.md.
 
-If the MemPalace tools are not available in this session, or the memory server does not answer, say so, list the drawers you would have filed, and stop this step. Never fall back to a local palace when the memory lives on a server: it would split the memory. Do not write them to a file as a substitute and do not report them as filed. Never write the server's address or token into a drawer, a file or the report.
+If the MemPalace tools are not available in this session, or the memory server does not answer, say so, list the drawers you would have filed, and stop this step. Never fall back to a local palace: the memory lives only on the server. Do not write them to a file as a substitute and do not report them as filed. Never write the server's address or token into a drawer, a file or the report.
 
 ### 2b. Decide what earns a drawer
 
@@ -94,7 +93,7 @@ Do not file:
 
 A session with no decision and no lesson files nothing. Say so; that is a correct outcome.
 
-**Never run `mempalace mine` on a repository** unless the project's CLAUDE.md asks for it. It files a copy of every file (1,500 drawers in one project), and search then returns file fragments in place of decisions.
+**Never mine a repository into the memory.** It files a copy of every file (1,500 drawers in one project), and search then returns file fragments in place of decisions.
 
 ### 2c. Update before you add
 
@@ -138,37 +137,9 @@ Run one `mempalace_search` using the words a future session would use ("why <thi
 
 ---
 
-## Step 3 — Say whether the graph needs an update
+## Step 3 — The graph: nothing to do
 
-Run the check; it is read-only and decides for you:
-
-```bash
-python -I "<skill>/scripts/graph_state.py" --root .
-```
-
-Act on its `VERDICT` line:
-
-| Verdict | What to do |
-|---|---|
-| `no-graph` | Nothing. Do not suggest building one unless the project's CLAUDE.md routes questions to a graph. |
-| `not-covered` | Nothing. graphify has no extractor for this project's language (GDScript, scenes), so code changes never warrant an update. |
-| `leftover` | Do not flag an update. Tell the user in one line that the graph describes files that no longer exist and needs a rebuild or deletion; that is their decision. |
-| `fresh` | Nothing: edits inside existing files do not change the graph's shape. |
-| `stale` | Run `python -m graphify update .` now, in the background (code only, no LLM, no tokens; about two minutes on a large project), then re-run the check and report the new verdict. Then run `python -m graphify hook status`: if the git hooks are not installed, say so and offer `python -m graphify hook install` (they update the graph after every commit and checkout, detached). If they are installed and the graph was still stale, say that the hook missed it. |
-| `unknown-build` | Flag an update only if this session added, deleted or moved source files or build files. |
-
-The project's CLAUDE.md may widen what counts as structural (a new scripts folder, an assembly definition); apply that on top of the verdict.
-
-With a graph server (the `graph` connector) skip this step: the server rebuilds from what is
-pushed, the same for a PC and a cloud session.
-
-Rules that hold whatever the verdict:
-- **Two different updates.** `python -m graphify update .` re-reads code files only and uses no LLM: run it freely. The `/graphify . --update` skill also re-reads docs and images with an LLM and costs tokens: only flag that one (when docs the graph covers changed a lot), never run it or a full rebuild unasked.
-- `graphify` may not be on the shell PATH; `python -m graphify` always works. If the update reports fewer nodes and refuses to write, do not add `--force` unless this session deleted code.
-- The verdict counts committed changes. Files the script lists as untracked are not in any update yet: mention them only if they are this session's.
-- `graphify-out/` is usually git-ignored. If it is tracked and shows as modified, it is not this session's file unless this session ran graphify: leave it out of the commits.
-- If the session answered a question from the graph while it was stale, say so in the report.
-- A stale graph is still fine for the broad shape. It under-counts references even when fresh, so "every user of X" is always a search.
+The graph server rebuilds from pushed commits, the same for a PC and a cloud session.
 
 ---
 
@@ -192,7 +163,7 @@ Not a git repository: no mark and no commit; say so.
 
 ## Report
 
-End with a short report in this order: setup gaps, if any (point to `/setup`); commits (hash and subject, or "nothing to commit"); files left alone because they are not this session's; tests run or skipped; backlog (closed, filed, pending test, doubtful); MemPalace (drawer ids filed or updated, facts changed, or "nothing worth filing"); the graph verdict in one line; anything that failed.
+End with a short report in this order: setup gaps, if any (point to `/setup`); commits (hash and subject, or "nothing to commit"); files left alone because they are not this session's; tests run or skipped; backlog (closed, filed, pending test, doubtful); MemPalace (drawer ids filed or updated, facts changed, or "nothing worth filing"); anything that failed.
 
 ---
 
