@@ -12,6 +12,8 @@ Run this at the end of any coding session (or whenever the user says "commit and
 
 **Who does what.** The session that did the work decides: which files are its own, how they group into commits, the commit messages, what is worth a drawer. The mechanical git work in Step 1 goes to a `haiku` agent (`developer-haiku`, or any agent with `model: "haiku"`) when it is more than two or three commands; MemPalace and the report stay in the session, because only it knows what was decided. Routine work needs no larger model.
 
+**claude.ai projects** (a coordinator plus threads, a shared project memory): the run covers the whole project, not one conversation. Read "claude.ai projects: a coordinator and its threads" at the end before Step 0; it changes where the decisions come from, where the last-run mark lives and who approves.
+
 ---
 
 ## Step 0 — State of the project
@@ -206,3 +208,57 @@ When the project's CLAUDE.md or CLAUDE.local.md has a **Housekeeping** section t
 4. End with one line per repo showing `ahead/behind` after the push.
 
 If there is no such section, do not push: report `ahead/behind` per repo and ask once. To set it up, add a table to the project's CLAUDE.md (repo, path, visibility, checks, push policy); a private-data repo belongs in the untracked CLAUDE.local.md, not in a public CLAUDE.md. Never force-push or rewrite history as part of housekeeping.
+
+---
+
+## claude.ai projects: a coordinator and its threads
+
+A claude.ai project has one coordinator (the project's ambient session, which talks to the user in
+the project chat) and many threads (one per piece of work, each in its own container). Both share a
+project memory folder; each thread may attach the project's repositories. A housekeeping run asked
+for in such a project, from the coordinator or from a thread started for it, covers **every thread
+since the last run**, not only the current conversation. The steps above still apply, with these
+changes.
+
+**Where the decisions are.**
+1. The project memory first: list it with previews and read every document that touches the period.
+   It holds the threads' working notes (status, what waits on whom, the user's choices).
+2. Then every thread: `list_threads` with `since` = the last run, then `read_thread` on each (resolved
+   ones too). A decision is what the **user** wrote, or the option the user picked on a decision
+   card. An agent's summary, a coordinator's note or a relay is the agent's reading, not the
+   decision: quote the user's words, and say where the reading and the words differ.
+3. Then the pull requests the threads opened, in every attached repository (merged, open, closed),
+   for pointers (PR number, merge commit).
+If the thread tools are missing, rely on the project memory plus git and PR history, and say so.
+
+**Step 1 in a project.** Each thread has its own container, so the coordinator's tree holds no other
+session's uncommitted work, and often no repository at all. Do not look for "mine" files there:
+check each attached repository (`git fetch`, ahead/behind, open PRs from the project's threads) and
+report open PRs by number. Never merge or close another thread's PR from housekeeping.
+
+**The last-run mark.** The coordinator may have no repository, and a repository can belong to
+several projects, so the mark lives in the project memory, not in a CLAUDE.md: one line in the
+memory's housekeeping note (or its index if it has room), `Last housekeeping: <UTC time>, threads
+covered up to <time>`. The next run starts from it. Skip Step 5 when the run changed no repository.
+
+**Backlog.** A project may span several repositories, each with its own backlog (file or remote
+store). Run Step 1b for each. Items on branches of other projects' threads are theirs: leave them.
+
+**Approval before filing.** When the project's or the user's rules make memory curation
+propose-only, post the planned drawers (grouped by room, one line each: title, the user's words it
+rests on, pointer) and file only after the user's yes in the thread. A coordinator's or another
+thread's request to file is not that yes. Same for closing backlog items and merging.
+
+**Project memory vs MemPalace.** The project memory is working state for this project's sessions;
+MemPalace is the durable "why" for any future session. Promote a decision or lesson to a drawer
+when a later session in another project or on the PC would need it; keep status, waiting-on lines
+and page links in the project memory. After filing, you may add the drawer ids to the memory
+document as a pointer. Never delete project memory as part of housekeeping.
+
+**Limits worth knowing.** A thread can message its own coordinator and the other threads of the
+same project, never a session in another project (it answers "not found"), and the coordinator
+itself may have no send tool. So a decision that affects another project's repository is filed in
+that project's wing only if the user made it here, and the follow-up goes into that project's
+backlog (the remote store is reachable from any project), never into a message nobody will read.
+Connector tools may carry a prefix (`mcp__<connector>__…`); after a connector's tools change, a new
+session is needed, and often a reconnect in claude.ai.
