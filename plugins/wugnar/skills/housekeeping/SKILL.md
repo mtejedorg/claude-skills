@@ -12,7 +12,7 @@ Run this at the end of any coding session (or whenever the user says "commit and
 
 **Who does what.** The session that did the work decides: which files are its own, how they group into commits, the commit messages, what is worth a drawer. The mechanical git work in Step 1 goes to a `haiku` agent (`developer-haiku`, or any agent with `model: "haiku"`) when it is more than two or three commands; MemPalace and the report stay in the session, because only it knows what was decided. Routine work needs no larger model.
 
-**claude.ai projects** (a coordinator plus threads, a shared project memory): the run covers the whole project, not one conversation. Read "claude.ai projects: a coordinator and its threads" at the end before Step 0; it changes where the decisions come from, where the last-run mark lives and who approves.
+**claude.ai projects** (a coordinator plus threads, a shared project memory): the run covers the whole project, not one conversation. Read "claude.ai projects: a coordinator and its threads" at the end before Step 0; it changes where the decisions come from, where the last-run mark lives and what still needs approval.
 
 ---
 
@@ -248,10 +248,11 @@ covered up to <time>`. The next run starts from it. Skip Step 5 when the run cha
 **Backlog.** A project may span several repositories, each with its own backlog (file or remote
 store). Run Step 1b for each. Items on branches of other projects' threads are theirs: leave them.
 
-**Approval before filing.** When the project's or the user's rules make memory curation
-propose-only, post the planned drawers (grouped by room, one line each: title, the user's words it
-rests on, pointer) and file only after the user's yes in the thread. A coordinator's or another
-thread's request to file is not that yes. Same for closing backlog items and merging.
+**Filing needs no approval.** Housekeeping is automatic, whether the coordinator started it or
+the user asked: file the drawers directly, without posting them for a yes first, and list them in
+the final report (room, title, drawer id). Deleting drawers is still proposed first. Closing
+backlog items and merging still need the user's yes in the thread; a coordinator's or another
+thread's request is not that yes.
 
 **Project memory vs MemPalace.** The project memory is working state for this project's sessions;
 MemPalace is the durable "why" for any future session. Promote a decision or lesson to a drawer
