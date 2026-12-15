@@ -223,7 +223,8 @@ changes.
 **When it runs.** The coordinator starts a run on its own every time a thread is closed (resolved),
 scoped to that thread or to every thread closed since the last-run mark, and checks for uncovered
 closed threads whenever it wakes. It also runs whenever the user asks. On the PC (Claude Code
-local), a session runs it when one of its sub-threads is archived; other PC runs are started by hand.
+local), a session runs it when one of its sub-threads is archived. Anywhere, the agent also runs it
+at a natural milestone (2e2).
 
 **Where the decisions are.**
 1. The project memory first: list it with previews and read every document that touches the period.
