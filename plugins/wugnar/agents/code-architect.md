@@ -25,7 +25,8 @@ project's CLAUDE.md, and offer to write it.
 
 1. **Orient.** Read the state documents the facts file names and the recent `git log`.
    For anything you would otherwise rediscover (where something lives, which rule covers
-   it, what was decided), ask the project's `librarian` agent, if it has one, before searching.
+   it, what was decided), ask `librarian` before searching: it reads the code graph, the
+   decision store and the backlog first.
 2. **Triage.** A trivial single-file fix or a doc-only change you handle inline.
    Everything else you delegate.
 3. **Decompose.** Trace how the closest existing feature is built before choosing an

@@ -75,10 +75,10 @@ There is one memory, shared by every machine and cloud session:
    register. Go to the wing.
 2. They are not: MemPalace is unavailable in this session. Say so, and say how to connect the
    server for the next one:
-   - PC: give the user this command to run themselves, so the token never enters the chat:
-     `claude mcp add --scope user --transport http mempalace <url> --header "Authorization: Bearer <token>"`
-   - Cloud: the user adds a custom connector on claude.ai with that URL and header. Without a
-     connector, set `MEMPALACE_URL` and `MEMPALACE_TOKEN` in the cloud environment, allow the
+   - PC and cloud alike: the user adds a custom connector on claude.ai with the server's URL
+     and its token as the `Authorization` header (Claude Code on the PC loads the account's
+     connectors, so nothing is registered locally and the token never enters the chat).
+   - Cloud only, without a connector: set `MEMPALACE_URL` and `MEMPALACE_TOKEN` in the cloud environment, allow the
      host in its network access, and commit a `.mcp.json` whose `url` and `headers` read
      `${MEMPALACE_URL}` and `Bearer ${MEMPALACE_TOKEN}`.
 
