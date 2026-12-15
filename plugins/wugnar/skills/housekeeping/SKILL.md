@@ -220,6 +220,10 @@ for in such a project, from the coordinator or from a thread started for it, cov
 since the last run**, not only the current conversation. The steps above still apply, with these
 changes.
 
+**When it runs.** The coordinator starts a run on its own every time a thread is closed (resolved),
+scoped to that thread or to every thread closed since the last-run mark, and checks for uncovered
+closed threads whenever it wakes. It also runs whenever the user asks.
+
 **Where the decisions are.**
 1. The project memory first: list it with previews and read every document that touches the period.
    It holds the threads' working notes (status, what waits on whom, the user's choices).
