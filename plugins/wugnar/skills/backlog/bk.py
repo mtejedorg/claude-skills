@@ -13,6 +13,11 @@ Testing lifecycle (only for items added with --test; plain items keep [ ] -> [x]
   - [/] BL-013 P2 task | Title [+2026-11-07] [done 2026-11-07 abc1] [failed 2026-11-07 crash on empty dir] [test: run X; expect Y]
 History stamps ([wip|done|failed|tested|blocked|needs-decision|resumed DATE note]) accumulate in order; [test: ...] is always the last field.
 
+Components (optional, per project): a "Components: cli (command line); web (browser UI)" line in
+the file's header is the project's own list; an item names any of them in a [comp cli,web] field
+before its [test: ...]. Without that line nothing changes. `components` lists, adds or removes them,
+`add -c`, `set -c` and `list comp:web` use them.
+
 Remote store: when the project's CLAUDE.md says "- Backlog: enabled, remote `<project>`", the
 backlog lives on a server reached through backlog_* tools (see references/remote.md) and the file
 commands refuse to run. `where` says which store applies; `queue` and `pending` keep the changes
@@ -40,6 +45,9 @@ STAMPS = re.compile(r" \[(?:\+|(?:done|wip|failed|tested|blocked|needs-decision|
 STATE_NAMES = {" ": "open", "/": "in progress", "?": "needs decision", "!": "blocked", "u": "untested", "x": "closed"}
 UNFINISHED = {"open", "in progress", "needs decision", "blocked", "untested"}
 HISTORY = re.compile(r" \[((?:done|wip|failed|tested|blocked|needs-decision|resumed) [^\]]*)\]")
+COMP = re.compile(r" \[comp ([^\]]*)\]")
+COMP_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,29}$")
+REGISTRY = "Components: "
 
 
 REMOTE = re.compile(r"^- Backlog: enabled, remote `([a-z0-9_]{1,100})`(?:.*?default branch `([^`]+)`)?", re.M)
@@ -195,6 +203,46 @@ def uses_lifecycle(m):
     return bool(test) or m.group(1) in "/u" or bool(re.search(r" \[(?:wip|failed|tested) ", body))
 
 
+def comp_names(raw):
+    return [c.strip().lower() for c in re.split(r"[,\s]+", raw or "") if c.strip()]
+
+
+def comps_of(text):
+    return [c for f in COMP.findall(text) for c in comp_names(f)]
+
+
+def registry(lines):
+    """(index of the header's Components: line or None, {name: description}), the file's own list."""
+    for i, ln in enumerate(lines):
+        if ITEM.match(ln):
+            break
+        if ln.startswith(REGISTRY):
+            known = {}
+            for part in ln[len(REGISTRY):].split(";"):
+                m = re.fullmatch(r"\s*([a-z0-9][a-z0-9_-]*)\s*(?:\((.*)\))?\s*", part)
+                if m:
+                    known[m.group(1)] = (m.group(2) or "").strip()
+            return i, known
+    return None, {}
+
+
+def check_comps(lines, names):
+    _, known = registry(lines)
+    bad = [n for n in names if n not in known]
+    if bad:
+        if not known:
+            die("this backlog has no components - add them first with `components add <name> \"description\"`")
+        die(f"{', '.join(bad)}: not a component of this backlog (its components: {', '.join(known)})")
+    return sorted(set(names))
+
+
+def with_comps(text, names):
+    """The item text with its [comp ...] field replaced (or removed when names is empty)."""
+    body, test = split_test(text)
+    body = COMP.sub("", body)
+    return join_test(body + (f" [comp {','.join(names)}]" if names else ""), test)
+
+
 def ensure_pointer(base):
     """Tell other agents where the backlog is, via AGENTS.md / CLAUDE.md. Idempotent."""
     for name in ("AGENTS.md", "CLAUDE.md"):
@@ -249,6 +297,9 @@ def cmd_add(a):
     if a.refs:
         text += f" (refs: {a.refs.strip()})"
     text += f" [+{today()}]"
+    comps = check_comps(lines, comp_names(a.components))
+    if comps:
+        text += f" [comp {','.join(comps)}]"
     text = join_test(text, one_line(a.test))
     iid = next_id(lines, (a.series or "").upper())
     line = fmt(" ", iid, a.prio, a.type, text)
@@ -308,7 +359,9 @@ def cmd_list(a):
     words = [w for w in words if w.lower() != "all" and w.lower() not in STATE_WORDS]
     prios = {w.upper() for w in words if re.fullmatch(r"[Pp][0-4]", w)}
     types = {w.lower() for w in words if w.lower() in TYPES}
-    rest = [w.lower() for w in words if w.upper() not in prios and w.lower() not in types]
+    comps = {w.lower()[5:] for w in words if w.lower().startswith("comp:")}
+    rest = [w.lower() for w in words
+            if w.upper() not in prios and w.lower() not in types and not w.lower().startswith("comp:")]
     out, total = [], 0  # P0 first, capped by --limit
     for ln in lines:
         m = ITEM.match(ln)
@@ -319,6 +372,9 @@ def cmd_list(a):
         if prios and m.group(3) not in prios:
             continue
         if types and m.group(4) not in types:
+            continue
+        mine = set(comps_of(m.group(5)))
+        if comps and not (comps & mine or ("none" in comps and not mine)):
             continue
         low = ln.lower()
         if rest and not all(w in low for w in rest):
@@ -468,12 +524,81 @@ def cmd_set(a):
         typ = a.type
     if a.text:
         tail = "".join(STAMPS.findall(body))  # keep date/history stamps
-        body = a.text.strip() + tail
+        kept = comps_of(body)
+        body = a.text.strip() + tail + (f" [comp {','.join(kept)}]" if kept else "")
     if a.test is not None:
         test = one_line(a.test)
-    lines[i] = fmt(m.group(1), m.group(2), prio, typ, join_test(body, test))
+    text = join_test(body, test)
+    if a.components is not None:
+        names, have = comp_names(a.components), set(comps_of(body))
+        if names and all(n[0] in "+-" for n in names):
+            for n in names:
+                (have.add if n[0] == "+" else have.discard)(n[1:])
+            names = list(have)
+        elif any(n[0] in "+-" for n in names):
+            die("give either a full list (cli,web) or only changes (+web -cli), not both")
+        text = with_comps(text, check_comps(lines, names))
+    lines[i] = fmt(m.group(1), m.group(2), prio, typ, text)
     save(path, lines)
     print(lines[i])
+
+
+def cmd_components(a):
+    """This backlog's own component list: list (with counts), add (or re-describe), remove (unused only)."""
+    path = open_backlog(create=a.action == "add")
+    lines = load(path)
+    at, known = registry(lines)
+    if a.action == "list":
+        if not known:
+            print("no components (items are not tied to any) - `components add <name> \"description\"` registers one")
+            return
+        ms = [m for m in map(ITEM.match, lines) if m]
+        for n, d in known.items():
+            mine = [m for m in ms if n in comps_of(m.group(5))]
+            print(f"{n}: {d or '(no description)'} - {sum(m.group(1) != 'x' for m in mine)} unfinished of {len(mine)}")
+        free = [m for m in ms if not comps_of(m.group(5))]
+        print(f"(unassigned): {sum(m.group(1) != 'x' for m in free)} unfinished of {len(free)}")
+        return
+    name = a.name.strip().lower()
+    if not COMP_NAME.match(name) or name == "none":
+        die("a component name is 1 to 30 lower case letters, digits, '-' or '_' (e.g. cli, web-ui), and not 'none'")
+    if a.action == "add":
+        known[name] = note_text(a.description).replace(";", ",")
+        msg = f"component {name}" + (f" ({known[name]})" if known[name] else "")
+    elif a.action == "rename":  # `components rename old new`: the new name comes as the description argument
+        new = a.description.strip().lower()
+        if name not in known:
+            die(f"{name} is not a component of this backlog")
+        if not COMP_NAME.match(new) or new == "none" or new in known:
+            die("give a new, valid name that is not already a component")
+        known = {(new if n == name else n): d for n, d in known.items()}
+        moved = 0
+        for i, ln in enumerate(lines):
+            m = ITEM.match(ln)
+            if m and name in comps_of(m.group(5)):
+                names = sorted((set(comps_of(m.group(5))) - {name}) | {new})
+                lines[i] = fmt(m.group(1), m.group(2), m.group(3), m.group(4), with_comps(m.group(5), names))
+                moved += 1
+        msg = f"renamed component {name} to {new} ({moved} item(s))"
+    else:
+        if name not in known:
+            die(f"{name} is not a component of this backlog")
+        used = [m.group(2) for m in map(ITEM.match, lines) if m and name in comps_of(m.group(5))]
+        if used:
+            die(f"{len(used)} item(s) use {name} (e.g. {', '.join(used[:5])}) - take it off with `set <id> -c=-{name}` first")
+        del known[name]
+        msg = f"removed component {name}"
+    line = REGISTRY + "; ".join(f"{n} ({d})" if d else n for n, d in known.items())
+    if at is not None:
+        if known:
+            lines[at] = line
+        else:
+            del lines[at]
+    elif known:
+        mark = next((i for i, ln in enumerate(lines) if ln.strip() == MARK), 0)
+        lines.insert(mark + 1, line)
+    save(path, lines)
+    print(msg)
 
 
 SITE_BUILDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "review-site", "scripts", "build_site.py")
@@ -486,7 +611,7 @@ def parse_text(text):
     history = HISTORY.findall(text)
     added = re.search(r" \[\+([^\]]*)\]", text)
     refs = re.search(r" \(refs: ([^)]*)\)", text)
-    text = STAMPS.sub("", text)
+    text = COMP.sub("", STAMPS.sub("", text))
     if refs:
         text = text.replace(refs.group(0), "")
     title, _, detail = text.partition(" - ")
@@ -534,9 +659,12 @@ def cmd_view(a):
         fix = ("History: " + " → ".join(history)) if history else ""
         if status == "done" and len(history) == 1 and history[0].startswith("done "):
             fix = "Closed " + history[0][5:]  # plain item: same text as before the lifecycle existed
+        comps = comps_of(m.group(5))
+        sources = ", ".join(filter(None, [f"added {added}" if added else "",
+                                          f"components {', '.join(comps)}" if comps else ""]))
         return {"id": m.group(2), "category": m.group(4), "status": status,
                 "title": title, "evidence": evidence, "fix": fix,
-                "verification": refs, "sources": f"added {added}" if added else ""}
+                "verification": refs, "sources": sources}
 
     c = counts(lines)
     urgent = c["P0"] + c["P1"]
@@ -679,6 +807,7 @@ def main():
     p.add_argument("-r", "--refs", default="")
     p.add_argument("--test", default="", help="how to verify it; makes `done` go to awaiting-test instead of closed")
     p.add_argument("-s", "--series", default="", help="number it in this existing id series (e.g. MED) instead of the main one")
+    p.add_argument("-c", "--components", default="", help="components of this backlog's own list, e.g. cli,web")
     p.set_defaults(fn=cmd_add)
 
     p = sub.add_parser("list"); p.add_argument("filters", nargs="*")
@@ -703,7 +832,12 @@ def main():
     p.add_argument("-p", "--prio", choices=list(PRIOS))
     p.add_argument("-t", "--type"); p.add_argument("--text")
     p.add_argument("--test", help="set or change the test step ('' removes it)")
+    p.add_argument("-c", "--components", help="cli,web replaces; +web -cli adds/removes; '' unassigns")
     p.set_defaults(fn=cmd_set)
+
+    p = sub.add_parser("components"); p.add_argument("action", nargs="?", default="list", choices=["list", "add", "rename", "remove"])
+    p.add_argument("name", nargs="?", default=""); p.add_argument("description", nargs="?", default="")
+    p.set_defaults(fn=cmd_components)
 
     a = ap.parse_args()
     a.fn(a)

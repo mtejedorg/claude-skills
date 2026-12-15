@@ -1,7 +1,7 @@
 ---
 name: backlog
 description: "Per-project backlog that any agent can read: one line per item, kept either in a plain-markdown file (BACKLOG.md) or in a remote store shared by every project and split by branch. Add, list, get, close and re-prioritise items, with an optional testing step (done-but-untested, tested, failed testing). Use whenever the user says backlog, 'add to the backlog', 'file a ticket/bug/idea/todo for later', 'what's open', 'what's next', 'close/finish item 12', 'what still needs testing', 'mark 12 tested', '12 failed testing', 'show the backlog as a page/site/dashboard', or wants to park a follow-up instead of doing it now. Trigger: /backlog"
-argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | block <id> <why> | decide <id> <question> | resume <id> | set <id> ... | view | init]"
+argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | block <id> <why> | decide <id> <question> | resume <id> | set <id> ... | components [add|rename|remove] | view | init]"
 model: haiku
 allowed-tools: Bash(python *bk.py *), Artifact
 ---
@@ -30,6 +30,8 @@ Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It
 | Reopen a plain item | `reopen 12` |
 | Waits for a decision / is blocked | `decide 12 "the question"` (`[?]`), `block 12 "what it waits for"` (`[!]`, reason required); `resume 12 ["note"]` takes either back to open; `start` also works from both |
 | Add in another id series | `add "T" -s MED` (a file or project may hold several series, e.g. `DD-` and `MED-`; a bare number like `12` means the largest series, other series need the full id `MED-012`) |
+| Components (optional, per project) | `components` lists this backlog's own components with counts; `components add cli "command line"` registers one (or changes its description); `components rename cli shell` (its items follow); `components remove cli` (only when no item uses it). A project without any works as before |
+| Tie items to components | `add "T" -c cli,web` (only names from the list; otherwise leave it out = unassigned, never invent one); `set 12 -c cli,web` replaces, `set 12 -c="+web -cli"` adds/removes (the `=` is needed when the value starts with `-`), `set 12 -c ""` unassigns; `list comp:web` (several `comp:` words match any, `comp:none` = unassigned) |
 | Change | `set 12 -p P1`, `set 12 -t bug`, `set 12 --text "new title - detail"`, `set 12 --test "steps"` (adds/changes the test step; `--test ""` removes it) |
 | Show it as a page (`/backlog view`) | `view`, then publish with the session's artifact tool (`Artifact` on the PC; in a cloud session the artifact publishing tools, whose names carry a connector prefix) using the `file_path`, `root`, `description` and `icon` it prints. Republish with the same `file_path` to keep one URL. Reply with the link and its counts line. The page has "Awaiting test" and "In progress" sections with each item's test step and history. |
 | Which store, current branch | `where` |
