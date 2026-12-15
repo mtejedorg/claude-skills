@@ -90,8 +90,8 @@ Never write a server's address or token into a skill, a project file or a reply.
 
 **graphify**
 - Record `- graphify: enabled (server)`. That is the whole setup, the same on a PC and in the
-  cloud: the server finds public repositories on GitHub by itself (a private one needs the server
-  owner to give it read access first) and rebuilds each graph as commits are pushed, the default
+  cloud: the server finds public repositories on GitHub by itself (a private one too, where the
+  server's read-only GitHub App is installed on it) and rebuilds each graph as commits are pushed, the default
   branch as the base and one graph per other branch.
 - Query through the `graph` tools: `project_path` = `/data/graphs/<project>` or
   `/data/graphs/<project>@<branch>` (`/` in a branch name becomes `__`; fall back to the first if

@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: "Per-project backlog in one plain-markdown file (BACKLOG.md) that any agent can read. Add, list, get, close and re-prioritise items, with an optional testing step (done-but-untested, tested, failed testing). Use whenever the user says backlog, 'add to the backlog', 'file a ticket/bug/idea/todo for later', 'what's open', 'what's next', 'close/finish item 12', 'what still needs testing', 'mark 12 tested', '12 failed testing', 'show the backlog as a page/site/dashboard', or wants to park a follow-up instead of doing it now. Trigger: /backlog"
+description: "Per-project backlog that any agent can read: one line per item, kept either in a plain-markdown file (BACKLOG.md) or in a remote store shared by every project and split by branch. Add, list, get, close and re-prioritise items, with an optional testing step (done-but-untested, tested, failed testing). Use whenever the user says backlog, 'add to the backlog', 'file a ticket/bug/idea/todo for later', 'what's open', 'what's next', 'close/finish item 12', 'what still needs testing', 'mark 12 tested', '12 failed testing', 'show the backlog as a page/site/dashboard', or wants to park a follow-up instead of doing it now. Trigger: /backlog"
 argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | block <id> <why> | decide <id> <question> | resume <id> | set <id> ... | view | init]"
 model: haiku
 allowed-tools: Bash(python *bk.py *), Artifact
@@ -8,9 +8,9 @@ allowed-tools: Bash(python *bk.py *), Artifact
 
 # /backlog
 
-A backlog is one markdown file, one line per item. A helper script does all file work, so each operation is **one Bash call** — do not read or edit `BACKLOG.md` yourself, and never dump the whole file into context (it can get long; the script already prints only what you need).
+A backlog is one line per item, in one of two stores. **Find out which first:** run `bk.py where`, or read the `Backlog:` line of the project's CLAUDE.md.
 
-**Where the backlog lives.** By default it is the `BACKLOG.md` file below. A project can instead keep it in a remote store (a server shared by every project, split by branch), recorded in its CLAUDE.md as ``- Backlog: enabled, remote `<project>` (default branch `<branch>`)``. When unsure, run `bk.py where` first: it prints `file ...` or `remote project=... current_branch=...` and any changes still waiting for the store. For `remote`, read `references/remote.md` and use the `backlog_*` tools it names instead of the commands below; nothing else in this file changes (same states, lines, priorities and rules). The file commands refuse to run in a remote project.
+**Where the backlog lives.** In a file, `BACKLOG.md`: a helper script does all file work, so each operation is **one Bash call** — do not read or edit `BACKLOG.md` yourself, and never dump the whole file into context. Or in a remote store (a server shared by every project, split by branch), recorded in its CLAUDE.md as ``- Backlog: enabled, remote `<project>` (default branch `<branch>`)``. When unsure, run `bk.py where` first: it prints `file ...` or `remote project=... current_branch=...` and any changes still waiting for the store. For `remote`, read `references/remote.md` and use the `backlog_*` tools it names instead of the commands below; nothing else in this file changes (same states, lines, priorities and rules). The file commands refuse to run in a remote project.
 
 Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It finds the project root, creates `BACKLOG.md` on the first `add`, picks the next ID, and prints the resulting line.
 
@@ -31,7 +31,7 @@ Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It
 | Waits for a decision / is blocked | `decide 12 "the question"` (`[?]`), `block 12 "what it waits for"` (`[!]`, reason required); `resume 12 ["note"]` takes either back to open; `start` also works from both |
 | Add in another id series | `add "T" -s MED` (a file or project may hold several series, e.g. `DD-` and `MED-`; a bare number like `12` means the largest series, other series need the full id `MED-012`) |
 | Change | `set 12 -p P1`, `set 12 -t bug`, `set 12 --text "new title - detail"`, `set 12 --test "steps"` (adds/changes the test step; `--test ""` removes it) |
-| Show it as a page (`/backlog view`) | `view`, then publish with the Artifact tool using the `file_path`, `root`, `description` and `icon` it prints. Republish with the same `file_path` to keep one URL. Reply with the link and its counts line. The page has "Awaiting test" and "In progress" sections with each item's test step and history. |
+| Show it as a page (`/backlog view`) | `view`, then publish with the session's artifact tool (`Artifact` on the PC; in a cloud session the artifact publishing tools, whose names carry a connector prefix) using the `file_path`, `root`, `description` and `icon` it prints. Republish with the same `file_path` to keep one URL. Reply with the link and its counts line. The page has "Awaiting test" and "In progress" sections with each item's test step and history. |
 | Which store, current branch | `where` |
 | Set up explicitly | `init` (also adds a one-line pointer to AGENTS.md/CLAUDE.md so other agents find it) |
 
