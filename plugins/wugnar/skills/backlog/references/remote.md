@@ -17,17 +17,17 @@ small SQLite service with an append-only history table).
 
 Same model as the file: same IDs and id series, priorities P0-P4, types, states
 (`[ ] [/] [?] [!] [u] [x]`), stamps and output lines, plus a `[branch <name>]` field and, when
-the item has any, a `[comp a,b]` field (see Components). Pass `project` (the name in the
+the item has any, a `[comp a,b]` field (see Components) and an `[auto]` field. Pass `project` (the name in the
 CLAUDE.md line) to every tool.
 
 | File command | Tool |
 |---|---|
-| `add "T" "detail" -p P1 -t bug -r path:1 --test "..." [-s MED] [-c cli,web]` | `backlog_add(project, title, detail, prio, type, refs, test, branch, series, components)` |
+| `add "T" "detail" -p P1 -t bug -r path:1 --test "..." [-s MED] [-c cli,web] [--auto]` | `backlog_add(project, title, detail, prio, type, refs, test, branch, series, components, auto)` |
 | `list [filters]` / `list -n 5` | `backlog_list(project, filters, branch, limit)`; same filter words |
 | `get 12` | `backlog_get(project, "12")` |
 | `start` / `done` / `tested` / `fail` / `reopen` | `backlog_update(project, id, action, note)` |
 | `block` / `decide` / `resume` | `backlog_update(project, id, "block" \| "needs_decision" \| "resume", note)` |
-| `set 12 -p P1 --text ... --test ... -c="+web -cli"` | `backlog_set(project, id, prio, type, text, test, branch, components)` |
+| `set 12 -p P1 --text ... --test ... -c="+web -cli" --auto / --no-auto` | `backlog_set(project, id, prio, type, text, test, branch, components, auto)` (`auto` true or false; leave it out to keep it) |
 | `components [add name "description" \| rename name new \| remove name]` | `backlog_components(project, action, name, description, new_name)` |
 | `view` | `backlog_export(project)` → write it to a temp file → `bk.py view --file <that file>` |
 | `init` | `backlog_init(project, default_branch)`; an existing `BACKLOG.md` goes in with `backlog_import` (dry run first, then `apply`), only into an empty project |

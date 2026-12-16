@@ -18,6 +18,10 @@ the file's header is the project's own list; an item names any of them in a [com
 before its [test: ...]. Without that line nothing changes. `components` lists, adds or removes them,
 `add -c`, `set -c` and `list comp:web` use them.
 
+Auto (optional): an [auto] field before [test: ...] marks an item that can be resolved with nobody
+watching (no decision, credentials or step on someone's machine or device). `add --auto`,
+`set --auto` / `set --no-auto`, `list auto`. Unmarked means "not known", not "needs a person".
+
 Remote store: when the project's CLAUDE.md says "- Backlog: enabled, remote `<project>`", the
 backlog lives on a server reached through backlog_* tools (see references/remote.md) and the file
 commands refuse to run. `where` says which store applies; `queue` and `pending` keep the changes
@@ -46,6 +50,7 @@ STATE_NAMES = {" ": "open", "/": "in progress", "?": "needs decision", "!": "blo
 UNFINISHED = {"open", "in progress", "needs decision", "blocked", "untested"}
 HISTORY = re.compile(r" \[((?:done|wip|failed|tested|blocked|needs-decision|resumed) [^\]]*)\]")
 COMP = re.compile(r" \[comp ([^\]]*)\]")
+AUTO = re.compile(r" \[auto\]")
 COMP_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,29}$")
 REGISTRY = "Components: "
 
@@ -243,6 +248,13 @@ def with_comps(text, names):
     return join_test(body + (f" [comp {','.join(names)}]" if names else ""), test)
 
 
+def with_auto(text, on):
+    """The item text with its [auto] field set or removed (it sits before [test: ...])."""
+    body, test = split_test(text)
+    body = AUTO.sub("", body)
+    return join_test(body + (" [auto]" if on else ""), test)
+
+
 def ensure_pointer(base):
     """Tell other agents where the backlog is, via AGENTS.md / CLAUDE.md. Idempotent."""
     for name in ("AGENTS.md", "CLAUDE.md"):
@@ -300,6 +312,8 @@ def cmd_add(a):
     comps = check_comps(lines, comp_names(a.components))
     if comps:
         text += f" [comp {','.join(comps)}]"
+    if a.auto:
+        text += " [auto]"
     text = join_test(text, one_line(a.test))
     iid = next_id(lines, (a.series or "").upper())
     line = fmt(" ", iid, a.prio, a.type, text)
@@ -344,7 +358,7 @@ def footer(lines):
 STATE_WORDS = {"done": {"closed", "tested"}, "closed": {"closed", "tested"}, "tested": {"tested"},
                "untested": {"untested"}, "wip": {"in progress"}, "progress": {"in progress"},
                "in-progress": {"in progress"}, "blocked": {"blocked"}, "undecided": {"needs decision"},
-               "needs-decision": {"needs decision"}}
+               "needs-decision": {"needs decision"}, "open": {"open"}}
 
 
 def cmd_list(a):
@@ -359,6 +373,8 @@ def cmd_list(a):
     words = [w for w in words if w.lower() != "all" and w.lower() not in STATE_WORDS]
     prios = {w.upper() for w in words if re.fullmatch(r"[Pp][0-4]", w)}
     types = {w.lower() for w in words if w.lower() in TYPES}
+    only_auto = any(w.lower() == "auto" for w in words)
+    words = [w for w in words if w.lower() != "auto"]
     comps = {w.lower()[5:] for w in words if w.lower().startswith("comp:")}
     rest = [w.lower() for w in words
             if w.upper() not in prios and w.lower() not in types and not w.lower().startswith("comp:")]
@@ -368,6 +384,8 @@ def cmd_list(a):
         if not m:
             continue
         if state_of(m) not in want_states:
+            continue
+        if only_auto and not AUTO.search(m.group(5)):
             continue
         if prios and m.group(3) not in prios:
             continue
@@ -525,7 +543,8 @@ def cmd_set(a):
     if a.text:
         tail = "".join(STAMPS.findall(body))  # keep date/history stamps
         kept = comps_of(body)
-        body = a.text.strip() + tail + (f" [comp {','.join(kept)}]" if kept else "")
+        body = (a.text.strip() + tail + (f" [comp {','.join(kept)}]" if kept else "")
+                + (" [auto]" if AUTO.search(body) else ""))
     if a.test is not None:
         test = one_line(a.test)
     text = join_test(body, test)
@@ -538,6 +557,8 @@ def cmd_set(a):
         elif any(n[0] in "+-" for n in names):
             die("give either a full list (cli,web) or only changes (+web -cli), not both")
         text = with_comps(text, check_comps(lines, names))
+    if a.auto is not None:
+        text = with_auto(text, a.auto)
     lines[i] = fmt(m.group(1), m.group(2), prio, typ, text)
     save(path, lines)
     print(lines[i])
@@ -611,7 +632,7 @@ def parse_text(text):
     history = HISTORY.findall(text)
     added = re.search(r" \[\+([^\]]*)\]", text)
     refs = re.search(r" \(refs: ([^)]*)\)", text)
-    text = COMP.sub("", STAMPS.sub("", text))
+    text = AUTO.sub("", COMP.sub("", STAMPS.sub("", text)))
     if refs:
         text = text.replace(refs.group(0), "")
     title, _, detail = text.partition(" - ")
@@ -661,7 +682,8 @@ def cmd_view(a):
             fix = "Closed " + history[0][5:]  # plain item: same text as before the lifecycle existed
         comps = comps_of(m.group(5))
         sources = ", ".join(filter(None, [f"added {added}" if added else "",
-                                          f"components {', '.join(comps)}" if comps else ""]))
+                                          f"components {', '.join(comps)}" if comps else "",
+                                          "auto" if AUTO.search(m.group(5)) else ""]))
         return {"id": m.group(2), "category": m.group(4), "status": status,
                 "title": title, "evidence": evidence, "fix": fix,
                 "verification": refs, "sources": sources}
@@ -808,6 +830,7 @@ def main():
     p.add_argument("--test", default="", help="how to verify it; makes `done` go to awaiting-test instead of closed")
     p.add_argument("-s", "--series", default="", help="number it in this existing id series (e.g. MED) instead of the main one")
     p.add_argument("-c", "--components", default="", help="components of this backlog's own list, e.g. cli,web")
+    p.add_argument("--auto", action="store_true", help="it can be resolved with nobody watching")
     p.set_defaults(fn=cmd_add)
 
     p = sub.add_parser("list"); p.add_argument("filters", nargs="*")
@@ -833,6 +856,8 @@ def main():
     p.add_argument("-t", "--type"); p.add_argument("--text")
     p.add_argument("--test", help="set or change the test step ('' removes it)")
     p.add_argument("-c", "--components", help="cli,web replaces; +web -cli adds/removes; '' unassigns")
+    p.add_argument("--auto", action=argparse.BooleanOptionalAction, default=None,
+                   help="--auto marks it as resolvable with nobody watching; --no-auto clears the mark")
     p.set_defaults(fn=cmd_set)
 
     p = sub.add_parser("components"); p.add_argument("action", nargs="?", default="list", choices=["list", "add", "rename", "remove"])
