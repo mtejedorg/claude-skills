@@ -1,6 +1,6 @@
 ---
 name: housekeeping
-description: "End-of-session knowledge sync: commit any uncommitted changes, bring the backlog up to date, update MemPalace with decisions made this session. Setting a project up is the setup skill. Trigger: /housekeeping or /hk"
+description: "End-of-session knowledge sync: commit any uncommitted changes, bring the backlog up to date, update MemPalace with decisions made this session, and find (and fix when proved) stale lines in the project's CLAUDE.md and facts files. Setting a project up is the setup skill. Trigger: /housekeeping or /hk"
 argument-hint: "[brief description of what this session did]"
 ---
 
@@ -10,7 +10,7 @@ Run this at the end of any coding session (or whenever the user says "commit and
 
 **Project overrides:** if the project's CLAUDE.md has a "Housekeeping" section (test command, MemPalace wing/rooms), follow it wherever it differs from the generic steps below. Project-specific details live there, not in this skill.
 
-**Who does what.** The session that did the work decides: which files are its own, how they group into commits, the commit messages, what is worth a drawer. The mechanical git work in Step 1 goes to a `haiku` agent (`developer-haiku`, or any agent with `model: "haiku"`) when it is more than two or three commands; MemPalace and the report stay in the session, because only it knows what was decided. Routine work needs no larger model.
+**Who does what.** The session that did the work decides: which files are its own, how they group into commits, the commit messages, what is worth a drawer, and which CLAUDE.md lines are stale. The line-by-line read of Step 4 goes to a `haiku` agent with a digest of the run (Step 4 says how), and the mechanical git work in Step 1 goes to a `haiku` agent (`developer-haiku`, or any agent with `model: "haiku"`) when it is more than two or three commands; MemPalace and the report stay in the session, because only it knows what was decided. Routine work needs no larger model.
 
 **claude.ai projects** (a coordinator plus threads, a shared project memory): the run covers the whole project, not one conversation. Read "claude.ai projects: a coordinator and its threads" at the end before Step 0; it changes where the decisions come from, where the last-run mark lives and what still needs approval.
 
@@ -30,7 +30,7 @@ python -I "<skill>/../setup/scripts/setup_state.py" --root . [--missing ...]
 2. `RUN not-needed` and this session has no unfiled decision or lesson: say so and stop.
 3. A `declined` or `unavailable` item has its step below skipped (Backlog: 1b; MemPalace: 2), with one line in the report for `unavailable`. Committing always runs.
 
-Order of a run: 0 state, 1 work commits, 1b backlog, 2 MemPalace, 3 graph, 4 CLAUDE.md, 5 housekeeping commit.
+Order of a run: 0 state, 1 work commits, 1b backlog, 2 MemPalace, 3 graph, 4 stale lines in CLAUDE.md, 5 housekeeping commit.
 
 ---
 
@@ -152,9 +152,75 @@ The graph server rebuilds from pushed commits, the same for a PC and a cloud ses
 
 ---
 
-## Step 4 — Optionally: update CLAUDE.md handoff
+## Step 4 — Stale lines in the project's instructions (always)
 
-If the session introduced something that should be in CLAUDE.md (new rule, new god node, new architecture constraint), propose the addition to the user. Don't write it unilaterally.
+Sessions act on what CLAUDE.md says. A line that was true when written ("no backup yet", "no graph
+for GDScript", "waiting for the human test", a moved script path) misleads every later session
+until someone notices. Every run checks for them, without being asked.
+
+**What is checked:** `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` and `.claude/facts/**`
+of every repository the run covers; in a claude.ai project also the project memory index and the
+notes the run read. Read each repository at its pushed tip (`git fetch`, then the default branch
+or `origin/<branch>`), never a local checkout that is behind.
+
+1. **Read every line with the run's context (the main pass, on haiku).** A `haiku` agent reads
+   each CLAUDE.md and every facts file whole, line by line, and asks of each line "is this still
+   true, given this context?". This catches what no pattern can: a line with no status word that
+   a decision of this run contradicts, a workflow described the old way, a fact true only on one
+   branch. Its brief carries the context digest, built from what the run already wrote, nothing
+   new to draft:
+   - the drawers filed or updated in Step 2 (id and full text),
+   - the backlog items closed, changed or filed in Step 1b (ID and line),
+   - `git log --oneline <last mark>..` of each repository covered, and the global rules files
+     changed in that range,
+   - the file paths to read (pushed tip), and the report format: `file:line | the line | why it
+     may be stale | which digest entry or source says so`. It edits nothing.
+   A run that filed nothing still sends the backlog and git parts. The agent only flags: the
+   session checks every flagged line itself (step 3) before anything changes, because the digest
+   loses nuance the session still has.
+2. **Candidates (mechanical safety net):** `python -I "<skill>/scripts/stale_check.py" --root .`
+   (`--file` for a handover or state doc the CLAUDE.md names as current). It catches drift from
+   other sessions that this one knows nothing about. It lists lines with a status word
+   ("not yet", "pending", "until", "unverified", "latest", "for now"...), backlog IDs, backticked
+   paths that do not exist, hashes that do not resolve, and status lines older than a path they
+   name. Hits are only candidates; "until" in a rule ("false until accessed") is not stale.
+3. **Check each suspect line (from 1 or 2) against the source that owns the fact,** not against memory:
+
+   | The line claims | Check it with |
+   |---|---|
+   | An item is open, pending, blocked, deferred, waiting on a test (or cites an ID) | `backlog_get` / the backlog file: closed or changed means stale |
+   | Something is (not) installed, available, set up, backed up, supported | The repository that sets it up (its README, setup scripts, commits since the line), MemPalace decisions |
+   | A path, script, skill, tool or connector name | The files; the tool list of this session |
+   | A tag, version, count, latest build or commit | `git describe`, `git log`, the test run |
+   | A workflow rule (branches, PRs, filing, models, who approves) | The global rules (`rules/*.md`) and the MemPalace decision they point to |
+   | A dated handover or state note presented as current | Its date against `git log` since |
+
+4. **Reverse check:** every decision, rule or closed item this run filed, updated or saw (Step 1b,
+   Step 2, the threads) is grepped for in the instructions above (key words, its ID). A line that
+   says the opposite is stale even if the script missed it.
+5. **Restated global rules:** a project line that repeats a global rule and now differs from it is
+   replaced by a pointer to the global rule (or the project's deliberate override is made
+   explicit: "Overrides the global rule X because ...").
+
+**Fix or report** (decided 16 Dec 2026). A line is **proved stale** when a source that owns the
+fact contradicts it in a way anyone can check: the backlog shows the cited item closed or in
+another state; the repository that sets the thing up documents it (README, setup script, commit);
+git shows the named path moved or deleted; a global rule or a later MemPalace decision says
+otherwise. A suspicion from the haiku pass or the script, with no such source, is not proof.
+- **Proved, in a repository of this project:** fixed in the housekeeping commit (Step 5), without
+  asking: the stale claim is replaced by the current fact plus its pointer (ID, commit, file), or
+  by the pointer alone when the fact is volatile (global rule: no status in CLAUDE.md). The
+  report lists it as before / after / proof.
+- **Not proved, or the fix would change what a rule means:** not edited; reported with what was
+  checked.
+- **In another project's repository** (attached here but owned by another project): never
+  edited. File a P3 `task` in that project's backlog store with the file:line, the line and the
+  proof, and list it in the report; that project's sessions fix it.
+- A rule the session introduced that belongs in CLAUDE.md is still proposed to the user, never
+  written unilaterally.
+
+Report line, always: files read by the haiku pass, lines it flagged, script candidates checked, lines fixed (file:line, old claim, evidence), lines
+reported, "none found" when zero.
 
 ---
 
@@ -163,7 +229,7 @@ If the session introduced something that should be in CLAUDE.md (new rule, new g
 Last, once the steps above finished. A failed run keeps the old mark.
 
 1. Take `git rev-parse --short HEAD` (after the work commits) and set `- Last housekeeping: <hash> (YYYY-MM-DD)` in the CLAUDE.md `## Housekeeping` section, replacing the old line.
-2. Put everything housekeeping itself changed (CLAUDE.md, backlog) in **one** commit, by explicit path, with a subject starting `chore(housekeeping):`. That prefix is how the next run ignores it; never use it for work.
+2. Put everything housekeeping itself changed (CLAUDE.md and facts fixes from Step 4, backlog) in **one** commit, by explicit path, with a subject starting `chore(housekeeping):`. That prefix is how the next run ignores it; never use it for work.
 3. A file that also holds another session's uncommitted edits is left out; say so.
 
 Not a git repository: no mark and no commit; say so.
@@ -172,7 +238,7 @@ Not a git repository: no mark and no commit; say so.
 
 ## Report
 
-End with a short report in this order: setup gaps, if any (point to `/setup`); commits (hash and subject, or "nothing to commit"); files left alone because they are not this session's; tests run or skipped; backlog (closed, filed, pending test, doubtful); MemPalace (drawer ids filed or updated, facts changed, or "nothing worth filing"); anything that failed.
+End with a short report in this order: setup gaps, if any (point to `/setup`); commits (hash and subject, or "nothing to commit"); files left alone because they are not this session's; tests run or skipped; backlog (closed, filed, pending test, doubtful); stale lines (fixed, reported, or none); MemPalace (drawer ids filed or updated, facts changed, or "nothing worth filing"); anything that failed.
 
 ---
 
@@ -241,6 +307,12 @@ If the thread tools are missing, rely on the project memory plus git and PR hist
 session's uncommitted work, and often no repository at all. Do not look for "mine" files there:
 check each attached repository (`git fetch`, ahead/behind, open PRs from the project's threads) and
 report open PRs by number. Never merge or close another thread's PR from housekeeping.
+
+**Step 4 in a project.** Run it in every attached repository at its pushed tip (a coordinator with
+no repository hands it to its housekeeping thread). Repositories of this project are fixed by the
+project's push policy; a repository attached here but owned by another project gets a backlog item
+in that project's store instead of an edit. Stale lines in the project memory are corrected in
+place (it is working state), keeping the date of the original note.
 
 **The last-run mark.** The coordinator may have no repository, and a repository can belong to
 several projects, so the mark lives in the project memory, not in a CLAUDE.md: one line in the
