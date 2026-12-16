@@ -228,7 +228,7 @@ reported, "none found" when zero.
 
 Last, once the steps above finished. A failed run keeps the old mark.
 
-1. Take `git rev-parse --short HEAD` (after the work commits) and set `- Last housekeeping: <hash> (YYYY-MM-DD)` in the CLAUDE.md `## Housekeeping` section, replacing the old line.
+1. Take `git rev-parse --short HEAD` (after the work commits) and set `- Last housekeeping: <hash> (YYYY-MM-DD)` in the CLAUDE.md `## Housekeeping` section, replacing the old line. Where the root CLAUDE.md is not the project's own (`claude-private`, whose root file is the global one), the section goes in `.claude/CLAUDE.md`; the scripts read both.
 2. Put everything housekeeping itself changed (CLAUDE.md and facts fixes from Step 4, backlog) in **one** commit, by explicit path, with a subject starting `chore(housekeeping):`. That prefix is how the next run ignores it; never use it for work.
 3. A file that also holds another session's uncommitted edits is left out; say so.
 
