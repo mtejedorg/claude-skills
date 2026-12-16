@@ -281,18 +281,26 @@ If there is no such section, do not push: report `ahead/behind` per repo and ask
 
 A claude.ai project has one coordinator (the project's ambient session, which talks to the user in
 the project chat) and many threads (one per piece of work, each in its own container). Both share a
-project memory folder; each thread may attach the project's repositories. A housekeeping run asked
-for in such a project, from the coordinator or from a thread started for it, covers **every thread
-since the last run**, not only the current conversation. The steps above still apply, with these
-changes.
+project memory folder; each thread may attach the project's repositories. There are two kinds of
+run: a **thread's own run** (scoped to that thread) and a **project run** (every thread since the
+last run, asked for by the user or started by the coordinator as a safety net). The steps above
+still apply, with these changes.
 
-**When it runs.** The coordinator starts a run on its own every time a thread is closed (resolved),
-scoped to that thread or to every thread closed since the last-run mark, and checks for uncovered
-closed threads whenever it wakes. It also runs whenever the user asks. On the PC (Claude Code
-local), a session runs it when one of its sub-threads is archived. Anywhere, the agent also runs it
-at a natural milestone (2e2).
+**When it runs.**
+- **A thread runs its own housekeeping as its last step**, before it resolves itself (or tells the
+  user its work is done), with its full context: its own decisions and lessons, its commits and
+  PRs, its backlog changes, Step 4 on the repositories it touched. A thread started to do
+  housekeeping does not run it again on itself.
+- **The coordinator is the safety net.** On every wake about a thread's final report or a closed
+  thread, it calls `list_threads` and checks that each thread resolved since its last check has a
+  record in the housekeeping note (below). For any that lacks one, it starts a housekeeping thread
+  scoped to those threads in that same turn.
+- A project run happens whenever the user asks. On the PC (Claude Code local), a session runs it
+  when one of its sub-threads is archived. Anywhere, the agent also runs it at a natural
+  milestone (2e2).
 
-**Where the decisions are.**
+**Where the decisions are** (a thread's own run reads its own conversation first, then only the
+memory documents it touched).
 1. The project memory first: list it with previews and read every document that touches the period.
    It holds the threads' working notes (status, what waits on whom, the user's choices).
 2. Then every thread: `list_threads` with `since` = the last run, then `read_thread` on each (resolved
@@ -314,10 +322,13 @@ project's push policy; a repository attached here but owned by another project g
 in that project's store instead of an edit. Stale lines in the project memory are corrected in
 place (it is working state), keeping the date of the original note.
 
-**The last-run mark.** The coordinator may have no repository, and a repository can belong to
-several projects, so the mark lives in the project memory, not in a CLAUDE.md: one line in the
-memory's housekeeping note (or its index if it has room), `Last housekeeping: <UTC time>, threads
-covered up to <time>`. The next run starts from it. Skip Step 5 when the run changed no repository.
+**The last-run mark and the records.** The coordinator may have no repository, and a repository
+can belong to several projects, so the mark lives in the project memory, not in a CLAUDE.md: the
+memory's housekeeping note holds `Last housekeeping: <UTC time>` and one record per run, naming
+each thread it covered by title and what it filed (drawer ids, commits, backlog changes, or
+"nothing to file"). Every run writes its record, even when it filed nothing, because the
+coordinator's safety net looks for it. A project run starts from the mark. Skip Step 5 when the
+run changed no repository.
 
 **Backlog.** A project may span several repositories, each with its own backlog (file or remote
 store). Run Step 1b for each. Items on branches of other projects' threads are theirs: leave them.
