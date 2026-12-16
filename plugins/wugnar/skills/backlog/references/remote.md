@@ -33,6 +33,7 @@ CLAUDE.md line) to every tool.
 | `init` | `backlog_init(project, default_branch)`; an existing `BACKLOG.md` goes in with `backlog_import` (dry run first, then `apply`), only into an empty project |
 | (import a large file) | commit the file to a branch, then `backlog_import(project, default_branch, source="owner/repo@branch:path", main_prefix=...)`: the server reads the committed file and reports its SHA-256; compare it with `sha256sum` of your copy before `apply` |
 | (none) | `backlog_projects()`, `backlog_branches(project)`, `backlog_merge(project, from_branch, into_branch)` |
+| (rename the id prefix, e.g. BL to GES) | `backlog_rename_prefix(project, new_prefix)` is a dry run listing every change; read it, then `apply=True` (backs the database up first). Numbers stay; citations after "was" (`(Was BL-012.)`) are left as they are |
 
 ## Branches
 
