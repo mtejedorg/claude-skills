@@ -2,12 +2,13 @@
 
     python -I setup_state.py --root . [--init] [--missing mempalace,graphify]
 
-One line per item (MemPalace, graphify, Backlog; a Backlog recorded as remote needs no file):
+One line per item (MemPalace, graphify, Backlog, Tests CI; a Backlog recorded as remote needs
+no file; Tests CI is the caller of the shared reusable test workflow):
   enabled | declined   recorded in the project's CLAUDE.md, nothing to ask
   record               already in use but not recorded: write it down, do not ask
   offer                missing: ask the user
   incomplete           in use, a part is missing: offer only that part
-  n/a                  does not apply (not recorded, not asked)
+  n/a                  does not apply (not recorded, not asked; Tests CI: no tests found)
   unavailable          this session has no tools for it (--missing): skip it, offer and
                        set up nothing; the project's recorded choice stays as it is
 Then one `leftover:` line per thing a local MemPalace or graphify left behind, and which of the
@@ -27,7 +28,11 @@ import sys
 # source extensions the graph server can extract structure from
 CODE_EXT = (".cs", ".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".kt", ".cpp", ".c", ".h")
 CONFIG_FILES = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "CLAUDE.local.md")
-STATE_LINE = re.compile(r"^- (MemPalace|graphify|Backlog): (enabled|declined)\b(.*)$", re.M)
+STATE_LINE = re.compile(r"^- (MemPalace|graphify|Backlog|Tests CI): (enabled|declined)\b(.*)$", re.M)
+# the shared reusable test workflow a repository's caller file points at
+SHARED_TESTS = "mtejedorg/claude-skills/.github/workflows/tests.yml"
+TEST_MARKERS = ("pytest.ini", "tox.ini", "conftest.py", "noxfile.py")
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)(/|$)|(^|/)test_[^/]+$|_test\.[^/]+$|\.(test|spec)\.[^/]+$", re.I)
 WING = re.compile(r"\bwing\b[^`\n]{0,20}`([A-Za-z0-9_.-]+)`", re.I)
 
 
@@ -135,6 +140,18 @@ def items(root, is_git, init, missing=()):
         out.append(("Backlog", "record", f"enabled, `{found}`"))
     else:
         out.append(("Backlog", "offer", "no BACKLOG.md"))
+    rec = recorded.get("Tests CI")
+    workflows = [f for f in files if f.startswith(".github/workflows/") and f.endswith((".yml", ".yaml"))]
+    caller = next((f for f in workflows if SHARED_TESTS in read(os.path.join(root, f))), None)
+    has_tests = any(TEST_PATH.search(f) or os.path.basename(f) in TEST_MARKERS for f in files)
+    if rec:
+        out.append(("Tests CI", rec, ""))
+    elif caller:
+        out.append(("Tests CI", "record", f"enabled (`{caller}`)"))
+    elif has_tests:
+        out.append(("Tests CI", "offer", "tests found, no caller of the shared test workflow"))
+    else:
+        out.append(("Tests CI", "n/a", "no tests found; never invent a test command"))
     # A tool this session lacks makes its item unavailable, whatever the project recorded,
     # except a declined item, which stays declined.
     gone = {"mempalace": "MemPalace", "graphify": "graphify"}

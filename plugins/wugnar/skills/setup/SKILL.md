@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up a project for the way I work with Claude Code, or check that it is set up correctly - MemPalace, graphify, the backlog, the shared agents and the project facts that shared skills read. Use it for "/setup", "set up this project", "is this project configured?", "are the agents well configured?", "why is the old code-architect still being used?", turning on something declined before, or after creating a new project.
+description: Set up a project for the way I work with Claude Code, or check that it is set up correctly - MemPalace, graphify, the backlog, the shared agents, the project facts that shared skills read and the GitHub Action that runs its tests. Use it for "/setup", "set up this project", "is this project configured?", "are the agents well configured?", "why is the old code-architect still being used?", turning on something declined before, or after creating a new project.
 argument-hint: "[check | init] [project path]"
 ---
 
@@ -44,6 +44,7 @@ have (offer it only as below).
 | Backlog | One list of open work that any agent can read (a file, or the remote store) |
 | Shared agents | A role defined once; the project only adds a facts file |
 | Skill facts | A shared skill (audit architecture or feedback, balance) learns this project's docs, commands and rules |
+| Tests CI | The project's tests run on GitHub on every push, through the one shared test workflow (no Action of its own to maintain) |
 
 ## Record
 
@@ -55,6 +56,7 @@ other rule). One line per answered item, exactly in this form, because the scrip
 - MemPalace: enabled, wing `name`
 - graphify: declined (YYYY-MM-DD)
 - Backlog: enabled, `docs/BACKLOG.md`      (or: enabled, remote `name` (default branch `develop`))
+- Tests CI: enabled (`.github/workflows/tests.yml`)
 - Test command: <command, if the project has one>
 - Push: <policy, only if the user states one>
 ```
@@ -152,6 +154,45 @@ Some shared skills keep the method and read what is particular to a project from
    deleted after the user agrees, and the project's CLAUDE.md names the shared skill.
 5. A `FAIL` on an existing file: add the missing section, from the project's sources or with
    `none`, and say what you added.
+
+**Tests CI**
+
+One reusable workflow, `mtejedorg/claude-skills/.github/workflows/tests.yml`, runs every
+project's tests; a project only keeps a short caller. `claude-skills` is public (any repository,
+public or private, can call it) and this session may not be able to read it; that is expected.
+Its README section "Shared test workflow" lists the inputs: `test` (required), `install`,
+`python-version` (default `3.12`, empty skips Python), `working-directory`, `browser-env` (name
+of a variable set to a headless-Chrome launcher, e.g. `EDGE_PATH`), `runs-on`, `timeout-minutes`.
+
+1. **Find the real tests** (test folders, `pytest.ini`/`pyproject.toml`, `package.json` scripts,
+   a test runner script, the README) and run them locally if possible: count passed, failed,
+   skipped and why. `n/a` from the script, or no tests found: say so and set up nothing; never
+   invent a test command or write tests to have one. Tests that need something a GitHub runner
+   lacks (a private file, a licence, a local path, a paid model) stay out; say which.
+2. **Propose** `install`, `test` and any other input, with what runs and what is skipped on
+   GitHub, and wait for a yes before writing.
+3. **Write** `.github/workflows/tests.yml`; leave every other workflow (e.g. `pages.yml`) alone
+   and put nothing personal in it:
+
+   ```yaml
+   name: Tests
+
+   on:
+     push:
+       branches: [main]   # add develop only if the repository has it
+
+   jobs:
+     tests:
+       uses: mtejedorg/claude-skills/.github/workflows/tests.yml@main
+       with:
+         install: <agreed command>
+         test: <agreed command>
+   ```
+
+   Triggers are push only, no `pull_request` (the owner's choice), so the first run comes when
+   the change reaches `main`; do not add triggers to test it earlier.
+4. Deliver it as the project's branch rules say, then read the first run's log and report the
+   result and the counts. Record ``- Tests CI: enabled (`.github/workflows/tests.yml`)``.
 
 ## Finish
 
