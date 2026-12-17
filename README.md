@@ -57,3 +57,45 @@ Or copy a single skill, with no plugin:
 git clone --depth 1 https://github.com/mtejedorg/claude-skills /tmp/claude-skills
 mkdir -p ~/.claude/skills && cp -r /tmp/claude-skills/plugins/wugnar/skills/backlog ~/.claude/skills/
 ```
+
+## Shared test workflow
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) is a reusable GitHub Actions
+workflow: one definition of "run this repository's tests", called from every repository
+instead of keeping a separate test workflow in each. It checks the calling repository out,
+sets up Python, optionally provides a headless Chrome, then runs an install command and a
+test command. It takes no secrets and only reads the calling repository. Because this
+repository is public, both public and private repositories can call it.
+
+A repository calls it from one small file, `.github/workflows/tests.yml`:
+
+```yaml
+name: Tests
+
+on:
+  push:
+    branches: [main]        # add develop when the repository has one
+
+jobs:
+  tests:
+    uses: mtejedorg/claude-skills/.github/workflows/tests.yml@main
+    with:
+      install: pip install -r requirements.txt pytest
+      test: python -m pytest -q
+```
+
+| Input | Default | What it does |
+|---|---|---|
+| `test` | (required) | Shell command that runs the tests; a non-zero exit fails the run |
+| `install` | empty | Shell command that installs dependencies; empty skips it |
+| `python-version` | `3.12` | Python for `actions/setup-python`; empty skips Python setup |
+| `working-directory` | `.` | Where both commands run, relative to the repository root |
+| `browser-env` | empty | Name of a variable (e.g. `CHROME_PATH`) set to a headless-Chrome launcher (Chrome with `--no-sandbox`); empty means no browser |
+| `runs-on` | `ubuntu-latest` | Runner label |
+| `timeout-minutes` | `15` | Job timeout |
+
+The browser option uses the Chrome that GitHub's Ubuntu runners already have; it was
+checked by printing an HTML page to PDF and reading the text back with PyMuPDF.
+
+Callers that use `@main` pick up every change to this workflow; pin a commit SHA instead to
+freeze it.

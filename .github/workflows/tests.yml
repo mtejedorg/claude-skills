@@ -1,0 +1,88 @@
+# Reusable test workflow shared by all of the owner's repositories.
+#
+# A repository calls it from a small file of its own (the README of this repository
+# has the caller template and the inputs). It checks the repository out, sets up Python
+# if asked, optionally provides a headless Chrome, runs the install command and
+# then the test command. A non-zero exit from either fails the run.
+#
+# It takes no secrets and needs only read access to the calling repository.
+name: Tests
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: Python version for actions/setup-python. Empty skips Python setup.
+        type: string
+        default: "3.12"
+      install:
+        description: Shell command that installs dependencies. Empty skips the step.
+        type: string
+        default: ""
+      test:
+        description: Shell command that runs the tests. Required.
+        type: string
+        required: true
+      working-directory:
+        description: Directory, relative to the repository root, where both commands run.
+        type: string
+        default: "."
+      browser-env:
+        description: >-
+          Name of an environment variable to set to a headless-Chrome launcher
+          (Chrome plus --no-sandbox), e.g. EDGE_PATH or CHROME_PATH. Empty means no browser.
+        type: string
+        default: ""
+      runs-on:
+        description: Runner label.
+        type: string
+        default: ubuntu-latest
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 15
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - if: inputs.python-version != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Headless Chrome launcher
+        if: inputs.browser-env != ''
+        env:
+          BROWSER_ENV: ${{ inputs.browser-env }}
+        run: |
+          case "$BROWSER_ENV" in
+            *[!A-Za-z0-9_]*|[0-9]*) echo "::error::browser-env must be a variable name"; exit 1 ;;
+          esac
+          chrome=""
+          for candidate in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$candidate" >/dev/null 2>&1; then chrome="$(command -v "$candidate")"; break; fi
+          done
+          test -n "$chrome" || { echo "::error::No Chrome or Chromium found on the runner"; exit 1; }
+          launcher="$RUNNER_TEMP/headless-chrome"
+          printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$chrome" > "$launcher"
+          chmod +x "$launcher"
+          "$launcher" --version
+          echo "$BROWSER_ENV=$launcher" >> "$GITHUB_ENV"
+
+      - name: Install
+        if: inputs.install != ''
+        run: ${{ inputs.install }}
+
+      - name: Test
+        run: ${{ inputs.test }}
