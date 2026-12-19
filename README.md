@@ -67,22 +67,39 @@ sets up Python, optionally provides a headless Chrome, then runs an install comm
 test command. It takes no secrets and only reads the calling repository. Because this
 repository is public, both public and private repositories can call it.
 
-A repository calls it from one small file, `.github/workflows/tests.yml`:
+A repository calls it from one small file, `.github/workflows/tests.yml`. The triggers live in
+that caller, and every repository uses the same rule:
+
+- **Push to `main`** (the released build): runs.
+- **A pull request merged into `develop`**: runs, through `pull_request` with `types: [closed]`
+  and `branches: [develop]`, and an `if:` on every job that skips a pull request closed
+  without merging.
+- **By hand**: `workflow_dispatch` (Actions > Tests > Run workflow), for example on a branch
+  before merging it.
+- **Never** on a push to `develop`, nor on every pull request opened or updated.
+- A repository without `develop` keeps only the push to `main` and `workflow_dispatch`.
 
 ```yaml
 name: Tests
 
 on:
   push:
-    branches: [main]        # add develop when the repository has one
+    branches: [main]
+  pull_request:            # drop these three lines when the repository has no develop
+    types: [closed]
+    branches: [develop]
+  workflow_dispatch:
 
 jobs:
   tests:
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
     uses: mtejedorg/claude-skills/.github/workflows/tests.yml@main
     with:
       install: pip install -r requirements.txt pytest
       test: python -m pytest -q
 ```
+
+A caller with several jobs repeats the `if:` line on each of them.
 
 | Input | Default | What it does |
 |---|---|---|

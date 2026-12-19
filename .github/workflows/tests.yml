@@ -55,6 +55,11 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A pull request merged into develop: test the commit that landed there, not
+          # GitHub's temporary merge commit for the pull request. Empty = the default
+          # (the pushed commit, or the branch chosen for a manual run).
+          ref: ${{ github.event.pull_request.merged == true && github.event.pull_request.merge_commit_sha || '' }}
 
       - if: inputs.python-version != ''
         uses: actions/setup-python@v5

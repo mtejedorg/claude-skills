@@ -172,25 +172,36 @@ of a variable set to a headless-Chrome launcher, e.g. `EDGE_PATH`), `runs-on`, `
 2. **Propose** `install`, `test` and any other input, with what runs and what is skipped on
    GitHub, and wait for a yes before writing.
 3. **Write** `.github/workflows/tests.yml`; leave every other workflow (e.g. `pages.yml`) alone
-   and put nothing personal in it:
+   and put nothing personal in it. The triggers are always these (the owner's rule): push to
+   `main`; a pull request **merged** into `develop` (`pull_request` closed, plus the `if:` on
+   every job so a close without merge runs nothing); `workflow_dispatch` by hand. Never a push
+   to `develop` or every opened or updated pull request. Without a `develop` branch, drop the
+   `pull_request` block and keep the push to `main` and `workflow_dispatch`:
 
    ```yaml
    name: Tests
 
    on:
      push:
-       branches: [main]   # add develop only if the repository has it
+       branches: [main]
+     pull_request:            # only when the repository has a develop branch
+       types: [closed]
+       branches: [develop]
+     workflow_dispatch:
 
    jobs:
      tests:
+       if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
        uses: mtejedorg/claude-skills/.github/workflows/tests.yml@main
        with:
          install: <agreed command>
          test: <agreed command>
    ```
 
-   Triggers are push only, no `pull_request` (the owner's choice), so the first run comes when
-   the change reaches `main`; do not add triggers to test it earlier.
+   A caller with several jobs repeats the `if:` on each. Before merging, the caller can be
+   checked from its branch with Actions > Tests > Run workflow only once it exists on the
+   default branch (GitHub's rule for `workflow_dispatch`); otherwise the first run comes with
+   the merge. Do not add other triggers to test it earlier.
 4. Deliver it as the project's branch rules say, then read the first run's log and report the
    result and the counts. Record ``- Tests CI: enabled (`.github/workflows/tests.yml`)``.
 
