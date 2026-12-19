@@ -335,9 +335,9 @@ store). Run Step 1b for each. Items on branches of other projects' threads are t
 
 **Filing needs no approval.** Housekeeping is automatic, whether the coordinator started it or
 the user asked: file the drawers directly, without posting them for a yes first, and list them in
-the final report (room, title, drawer id). Deleting drawers is still proposed first. Closing
-backlog items and merging still need the user's yes in the thread; a coordinator's or another
-thread's request is not that yes.
+the final report (room, title, drawer id). Deleting drawers, filing outside a housekeeping run,
+closing backlog items and merging the project's own work also need no approval (user, 19 Dec):
+do them and report. Never merge or close another thread's PR from housekeeping.
 
 **Project memory vs MemPalace.** The project memory is working state for this project's sessions;
 MemPalace is the durable "why" for any future session. Promote a decision or lesson to a drawer
