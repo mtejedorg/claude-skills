@@ -56,7 +56,7 @@ If nothing of this session's is uncommitted, say so and move on.
 Every housekeeping run includes the backlog, without being asked, and does three checks:
 
 - **Cross-check:** `python -I "<skill>/scripts/backlog_check.py" --root .` (`--file <path>` when the backlog is elsewhere). Look at each item it lists and decide; never close one from the hit alone. It only sees commits that cite an ID.
-- **Session review:** every bug or pending point found in this session has an item.
+- **Session review:** every bug or pending point found in this session has an item. Include minor notes from reviews, audits and merges that exist only in a report or chat (they should already be filed, rules/core.md); file any that are not.
 - **Report line, always:** closed, filed, pending test, doubtful, even when all are zero.
  Find it (the project's CLAUDE.md names it; otherwise `BACKLOG.md` or `docs/BACKLOG.md`). Use the `backlog` skill's rules, including its handling of hand-written formats: never reformat the file or read it whole.
 
