@@ -1,7 +1,7 @@
 ---
 name: backlog
 description: "Per-project backlog that any agent can read: one line per item, kept either in a plain-markdown file (BACKLOG.md) or in a remote store shared by every project and split by branch. Add, list, get, close and re-prioritise items, with an optional testing step (done-but-untested, tested, failed testing). Use whenever the user says backlog, 'add to the backlog', 'file a ticket/bug/idea/todo for later', 'what's open', 'what's next', 'close/finish item 12', 'what still needs testing', 'mark 12 tested', '12 failed testing', 'show the backlog as a page/site/dashboard', 'work through the backlog', 'resolve open items until none are left', 'which items need no supervision', or wants to park a follow-up instead of doing it now. Trigger: /backlog"
-argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | block <id> <why> | decide <id> <question> | resume <id> | set <id> ... | components [add|rename|remove] | view | loop [N] [filters] | classify [filters] | init]"
+argument-hint: "[add <title> [--test ...] | list [P1|bug|text|done|untested|wip|tested] | get <id> | start <id> | done <id> [note] | tested <id> <evidence> | fail <id> <bug> | block <id> <why> | decide <id> <question> | resume <id> | set <id> ... | components [add|rename|remove] | view | loop [N] [filters] | weekly | next [N] [top|easiest|longest|auto] [filters] | classify [filters] | init]"
 model: haiku
 allowed-tools: Bash(python *bk.py *), Artifact
 ---
@@ -37,7 +37,10 @@ Run: `python ${CLAUDE_SKILL_DIR}/bk.py <command>` from the project directory. It
 | Mark an item that needs nobody watching | `add "T" --auto`, `set 12 --auto` (`--no-auto` clears it); `list auto` lists only those. Mark it when it can be resolved with no decision, no credentials and no step on someone's machine or device. Unmarked means not known yet |
 | Only plain open items (no held, in progress or awaiting test) | `list open` |
 | Work through it on its own (`/backlog loop [N] [filters]`) | Read `references/loop.md` and follow it: takes the next open item that needs no person (`auto` ones first, the rest judged from their text), has an agent resolve it, closes it (or leaves it awaiting test when it has a test step), until none are left or N |
+| Unattended weekly run (`/backlog weekly`, what a scheduled task invokes) | Read `references/loop.md`, section "Weekly run": the loop with no limit, delivered as one branch and one pull request that is never merged, then one report |
+| Pick the next few items together (`/backlog next [N] [top\|easiest\|longest\|auto] [filters]`) | Read `references/next.md` and follow it: decision-bound items first, shows all their decisions at once, then resolves them all in one pull request. A bare number counts items; `5 hours` is a workload budget |
 | Find the items that need nobody (`/backlog classify [filters]`) | Read `references/loop.md`, section "Classify": proposes which open unmarked items are `auto` and marks them only after the user approves the list |
+| Attach or read a plan document (remote store only) | `backlog_plan`; read `references/remote.md`, section "Plans" |
 | Which store, current branch | `where` |
 | Set up explicitly | `init` (also adds a one-line pointer to AGENTS.md/CLAUDE.md so other agents find it) |
 

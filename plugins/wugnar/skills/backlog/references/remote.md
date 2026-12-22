@@ -29,6 +29,7 @@ CLAUDE.md line) to every tool.
 | `block` / `decide` / `resume` | `backlog_update(project, id, "block" \| "needs_decision" \| "resume", note)` |
 | `set 12 -p P1 --text ... --test ... -c="+web -cli" --auto / --no-auto` | `backlog_set(project, id, prio, type, text, test, branch, components, auto)` (`auto` true or false; leave it out to keep it) |
 | `components [add name "description" \| rename name new \| remove name]` | `backlog_components(project, action, name, description, new_name)` |
+| (plan document of an item) | `backlog_plan(project, id, action, body, note, version, old, new)`: see Plans |
 | `view` | `backlog_export(project)` → write it to a temp file → `bk.py view --file <that file>` |
 | `init` | `backlog_init(project, default_branch)`; an existing `BACKLOG.md` goes in with `backlog_import` (dry run first, then `apply`), only into an empty project |
 | (import a large file) | commit the file to a branch, then `backlog_import(project, default_branch, source="owner/repo@branch:path", main_prefix=...)`: the server reads the committed file and reports its SHA-256; compare it with `sha256sum` of your copy before `apply` |
@@ -56,6 +57,22 @@ exactly as before. With a list registered:
 - `list` with `comp:web` shows that component's items (several `comp:` words match any;
   `comp:none` the unassigned).
 - `set` with `components`: `cli,web` replaces, `+web -cli` adds and removes, `""` unassigns.
+
+## Plans
+
+An item can carry one plan document (up to 200,000 characters) that lives in the store, not in
+git, so every branch reads the same text. Use it for a plan that is approved or being shaped,
+not executed yet, and likely to change while it is built. The item holds the state and the
+priority; the plan holds the steps.
+- `backlog_plan(project, id, "set", body=<whole text>, note="what changed")` attaches it or saves
+  a new version; `"edit"` with `old` and `new` replaces the one place where `old` appears (use it
+  for small changes during development, so the whole text is not sent again); `"get"` reads the
+  current text or `version=N`; `"history"` lists the versions. Old versions are never lost.
+- `list` marks an item that has a plan with `[plan vN]`; `get` says so too.
+- A large plan is one item per phase, each with its own plan, or one plan on the parent item.
+- The plan stays readable after the item is closed. Update the plan in the same turn as the work
+  that changes it, and say the version in the report.
+- Without the remote store (a plain `BACKLOG.md`) keep plans as files in the repository.
 
 ## Memory link
 

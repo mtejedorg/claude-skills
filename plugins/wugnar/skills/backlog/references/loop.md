@@ -59,7 +59,7 @@ exactly>` instead of guessing.**
 The agent's report decides what happens:
 - **Done.** Commit on the item's branch with a message that names the item id, and deliver as
   the project says (a small change pushed directly, a larger one as a pull request). Never merge
-  and never force-push. Then `done <id> "commit <hash>"`: a plain item closes (`[x]`); an item
+  and never force-push (the weekly run's own branch excepted, see "Weekly run"). Then `done <id> "commit <hash>"`: a plain item closes (`[x]`); an item
   with a test step goes to `[u]` done, awaiting test, and the user closes it with `tested` in a
   test batch.
 - **Needs a person.** Make sure the tree holds none of the agent's edits for this item (only its
@@ -80,6 +80,31 @@ loop's, the validation gate fails before any change). Then:
 2. Report in a few lines: items resolved (closed or `[u]`, with commits or pull requests), items
    held with their reason, and anything not verified. The `[u]` items are the user's next test
    batch: `list untested`.
+
+## Weekly run
+
+`/backlog weekly` is the entry point for a scheduled task: the whole loop, unattended, with a
+fixed way of delivering. Nobody answers questions, so anything unclear leaves the item untouched
+and goes in the report. Run the loop above with no N and no filters, with these changes
+(the owner, 22 Dec 2026), which override the project's usual delivery:
+
+- **One branch, one pull request.** Work on `claude/backlog-loop-<YYYY-MM-DD>`, created from the
+  project's base branch (the `default branch` of its `Backlog:` line: `develop` where the repo has one next to `main`, else `main`), and open ONE pull request
+  into the base branch. Never push to the base branch. Never merge or close the pull request: the
+  user tests and approves it, and the branch is deleted on approval.
+- **One commit per item**, with the item id in the message.
+- **An earlier loop pull request still open** (`claude/backlog-loop-*`): rebase its branch onto
+  the base branch, push that branch only with `--force-with-lease`, and add the new commits to it
+  (no new pull request). If the rebase conflicts, abort it, leave that pull request as it is, and
+  open a new branch and pull request. This is the only force-push the loop may make.
+- **Tests:** the narrowest tests that cover each item as it is done, and the project's full gate
+  once at the end.
+- **Test-step items** end `[u]` done, awaiting test, never closed.
+- Never merge another session's pull request.
+
+At the end, after the housekeeping run, one report: items resolved (ids) with the pull request
+link, items held and why, anything doubtful or not verified. If the project has an open item for
+the first real run of the loop, record the result there.
 
 ## Classify
 
