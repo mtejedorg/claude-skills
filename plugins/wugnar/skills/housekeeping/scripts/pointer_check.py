@@ -18,7 +18,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-PATH_RE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.(?:cs|md|asset|py|ps1|sh|json|uxml|uss|unity|prefab|asmdef|asmref|html|txt))\b")
+PATH_RE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.[A-Za-z][A-Za-z0-9]{1,7})\b")
 HASH_RE = re.compile(r"(?:commit[s]?|commit hash|@|\()\s*`?([0-9a-f]{7,10})\b", re.I)
 
 

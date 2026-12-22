@@ -1,5 +1,6 @@
 """Check that a project is wired to the shared agents and to the skills that read project facts.
-Usage: python agents_check.py [project]"""
+Usage: python agents_check.py [project] [--kind docs]
+(--kind docs: a documents repository, a missing architect.md is INFO, not FAIL)"""
 import json
 import re
 import subprocess
@@ -41,7 +42,7 @@ def git_ok(root: Path, *args: str) -> bool:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True).returncode == 0
 
 
-def check(root: Path, roles: set[str] | None = None, skills: dict[str, Path] | None = None) -> list[tuple[str, str]]:
+def check(root: Path, roles: set[str] | None = None, skills: dict[str, Path] | None = None, kind: str = "") -> list[tuple[str, str]]:
     results = []
     add = lambda level, text: results.append((level, text))
     claude = root / ".claude"
@@ -50,7 +51,7 @@ def check(root: Path, roles: set[str] | None = None, skills: dict[str, Path] | N
         add("WARN", "no shared agents found, so shadowing and facts files were not checked")
     architect = claude / "facts" / "architect.md"
     if not architect.exists():
-        add("FAIL", f"{ARCHITECT}: .claude/facts/architect.md is missing")
+        add("INFO" if kind == "docs" else "FAIL", f"{ARCHITECT}: .claude/facts/architect.md is missing")
     else:
         headings = " ".join(re.findall(r"^#+\s*(.+)$", architect.read_text(encoding="utf-8"), re.M)).lower()
         for heading, needed in REQUIRED_HEADINGS.items():
@@ -90,10 +91,16 @@ def check(root: Path, roles: set[str] | None = None, skills: dict[str, Path] | N
 
 
 def main() -> None:
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    args = sys.argv[1:]
+    kind = ""
+    if "--kind" in args:
+        i = args.index("--kind")
+        kind = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    root = Path(args[0] if args else ".").resolve()
     if not (root / ".claude").is_dir():
         sys.exit(f"{root}: no .claude folder")
-    results = check(root)
+    results = check(root, kind=kind)
     for level, text in results:
         print(f"{level}  {text}")
     failed = sum(level == "FAIL" for level, _ in results)

@@ -1,12 +1,14 @@
 ---
 name: housekeeping
-description: "End-of-session knowledge sync: commit any uncommitted changes, bring the backlog up to date, update MemPalace with decisions made this session, and find (and fix when proved) stale lines in the project's CLAUDE.md and facts files. Setting a project up is the setup skill. Trigger: /housekeeping or /hk"
+description: "End-of-session knowledge sync: commit any uncommitted changes, bring the backlog up to date, update MemPalace with decisions, lessons and document cards from this session, keep the wiki's reading views in step, and find (and fix when proved) stale lines in the project's CLAUDE.md and facts files. Setting a project up is the setup skill. Trigger: /housekeeping or /hk"
 argument-hint: "[brief description of what this session did]"
 ---
 
 # /housekeeping — End-of-Session Sync
 
 Run this at the end of any coding session (or whenever the user says "commit and update memory"). It commits the session's work, and files what was decided in MemPalace.
+
+**When the agent runs it by itself:** without waiting to be asked, at a natural milestone: the final commit of a piece of work, a merge, a release or tag, a finished audit or decision round, or when the big work of the session is done. It skips the run, and says so, when the session made no decision, lesson or document that is not in git. No hooks and no automatic capture of transcripts: this skill is the only filing path. Never push (the exceptions are below).
 
 **Project overrides:** if the project's CLAUDE.md has a "Housekeeping" section (test command, MemPalace wing/rooms), follow it wherever it differs from the generic steps below. Project-specific details live there, not in this skill.
 
@@ -26,11 +28,13 @@ python -I "<skill>/scripts/run_needed.py" --root .
 python -I "<skill>/../setup/scripts/setup_state.py" --root . [--missing ...]
 ```
 
+The first line of the second command, `backend:`, says whether memory and graph are `server`, `local` or `none` (the user's `Knowledge backend` rule, or what the session's tools show). Steps 2 and 3 follow it.
+
 1. Housekeeping sets nothing up. If the second command prints `offer`, `incomplete` or `record` lines, name them in the report and point to `/setup`.
-2. `RUN not-needed` and this session has no unfiled decision or lesson: say so and stop.
+2. `RUN not-needed` and this session has no unfiled decision, lesson or document that is not in git: say so and stop.
 3. A `declined` or `unavailable` item has its step below skipped (Backlog: 1b; MemPalace: 2), with one line in the report for `unavailable`. Committing always runs.
 
-Order of a run: 0 state, 1 work commits, 1b backlog, 2 MemPalace, 3 graph, 4 stale lines in CLAUDE.md, 5 housekeeping commit.
+Order of a run: 0 state, 1 work commits, 1b backlog, 1c documents and the wiki, 2 MemPalace (2g documents), 3 graph, 4 stale lines in CLAUDE.md, 5 housekeeping commit.
 
 ---
 
@@ -76,6 +80,20 @@ No backlog in the project: `/setup` creates one; housekeeping never does.
 
 ---
 
+## Step 1c — Documents and the wiki
+
+Only when this session has `vault_*` tools; otherwise skip it, with the line `wiki: no vault tools` only if the user's rules declare a wiki (`Wiki:` line of the knowledge backend). Cards of Step 2 name the final wiki paths, so this runs first.
+
+1. **Placement.** Each document this session created is where the global document rules put it (git for what code follows, the wiki for what the user reads, nowhere for real data). A misplaced one is reported, not moved.
+2. **Refresh reading views.** For each repository document changed since the mark, `vault_search` its path in `wiki/<project>/`. A page that starts with `Source: <repo>/<path> @ <hash>` is rewritten from the repository copy (`vault_read` right before `vault_write`; new `updated` and hash).
+3. **The session's own pages** exist, follow the layout and name their sources; fix them.
+4. **Results without a home.** A research, comparison, guide or summary the user asked for in this session that exists only in chat or scratch files and that the document rules send to the wiki: write it. Search first and update an existing page instead of doubling it. At most two new pages per run; further ones are listed as candidates, not written. Never a reading view of a repository document the user did not ask for, never `raw/`, never a secret or real personal data.
+5. **Echo.** Each page written or refreshed gets or updates its document card (Step 2g).
+
+Report line: `wiki: R refreshed, W written (each path), C candidates not written`.
+
+---
+
 ## Step 2 — Update MemPalace
 
 MemPalace answers "why" and "what was decided" in a later session. It is only useful while it stays small and curated, so this step is as much about what not to file.
@@ -84,25 +102,25 @@ MemPalace answers "why" and "what was decided" in a later session. It is only us
 
 Use the wing and rooms the project's CLAUDE.md names. If it names none, call `mempalace_list_wings` and use the wing that already holds this project's drawers, not a new one. A second name (`MyGame` next to `my_game`) splits the project's memory in two. A memory server stores names in lower case with underscores, and its filters also match the hyphenated spelling, so `my-game` in a CLAUDE.md and `my_game` in the listing are one wing. If no wing exists yet, create one in that form and propose adding its name to the project's CLAUDE.md.
 
-If the MemPalace tools are not available in this session, or the memory server does not answer, say so, list the drawers you would have filed, and stop this step. Never fall back to a local palace: the memory lives only on the server. Do not write them to a file as a substitute and do not report them as filed. Never write the server's address or token into a drawer, a file or the report.
+If the MemPalace tools are not available in this session, or the memory server does not answer, say so, list the drawers you would have filed, and stop this step. Use the backend the user's rules declare; with no tools and no declaration, the local default is a setup matter (`/setup`), not something to improvise here. Never write them to a file as a substitute and never report them as filed. Never write the server's address or token into a drawer, a file or the report.
 
 ### 2b. Decide what earns a drawer
 
-File, one drawer each:
+File, one drawer each (documents have their own step, 2g):
 - A decision and its reason, especially one the user made or confirmed (quote their words).
 - A lesson: a bug or a wrong turn, its root cause, the fix, and how to recognise it next time.
 - A rule that was added, changed or retired, with a pointer to the file that now states it.
 - A pointer to something hard to find again (a tool path, a dashboard, an external page).
 
 Do not file:
-- Copies of file content, code, tables or config. Store the reason and the path; the file is the truth and a copy goes stale.
+- Copies of file content, code, tables or config in the project's wing. Store the reason and the path; the file is the truth and a copy goes stale. The one exception is the full text of a document that is not in git (2g), which has a wing of its own.
 - What `git log`, the state doc or the backlog already record: commit lists, status summaries, "what I did today".
 - Anything containing a key, token, password or personal data. If the session handled one, the drawer says where it lives, never its value.
 - Guesses. A drawer states what was decided or observed; mark your own interpretation as yours.
 
 A session with no decision and no lesson files nothing. Say so; that is a correct outcome.
 
-**Never mine a repository into the memory.** It files a copy of every file (1,500 drawers in one project), and search then returns file fragments in place of decisions.
+**Never mine code, a whole repository, build output or transcripts into the memory.** It files a copy of every file (1,500 drawers in one project), and search then returns file fragments in place of decisions. On a memory server never mine at all; the opt-in for a local palace is in `references/documents.md`.
 
 ### 2c. Update before you add
 
@@ -123,32 +141,31 @@ Room by content, using the project's room names (typical set): `decisions` for c
 
 ### 2d. Keep the knowledge graph facts in step
 
-If the project uses the MemPalace knowledge graph (check with `mempalace_kg_query` on the project's name) and the session changed a fact it holds (a current tag, a number, an owner, a model, a device):
-- `mempalace_kg_invalidate` the old fact with today's date, then `mempalace_kg_add` the new one. Never add the new fact beside the old one.
-- Keep the object short (under 128 characters, or the call is refused).
-
-Skip this when the project has no facts in the graph.
+Only if the project uses the MemPalace knowledge graph (`mempalace_kg_query` on the project's name) and the session changed a fact it holds: `mempalace_kg_invalidate` the old fact with today's date, then `mempalace_kg_add` the new one, object under 128 characters. Never add the new fact beside the old one.
 
 ### 2e. One diary entry, only for a long session
 
 When the session covered several topics, add one `mempalace_diary_write` entry (3 to 6 lines, wing = the project's wing): what the session was about and the ids of the drawers filed. The diary is the thread between sessions; it never repeats the drawers' content.
 
-### 2e2. The agent runs this skill itself; no automatic capture (2026-11-20)
+### 2g. Documents (only with a `- Docs:` line in the project's CLAUDE.md)
 
-No MemPalace Claude Code hooks and no automatic capture of transcripts. **This skill is the only filing path, and the agent decides when to run it** without waiting to be asked: at the final commit of a piece of work, after a merge, at a release or tag, after an audit or decision round, or when the big work of the session is done. Skip it, and say so, when the session made no decision or lesson. Never push.
-- Always pass `wing=<project wing>` on every MemPalace search.
-- A drawer holds a rationale plus a pointer (path, commit hash), never structure, state or values: files, git and the graph answer those.
-- Optional check: `python "<skill>/scripts/pointer_check.py" --wing <wing> --repo <root>` (plain `python`; it reads the memory server when one is configured) lists drawers whose paths or hashes no longer resolve; most hits are files outside the repo, so read it as a list to look at, never auto-edit.
+`python -I "<skill>/scripts/doc_check.py" --root .`, then again with `--have` after listing the drawers of room `docs` (and of wing `docs_source`, room = the project's wing, when the line names unversioned roots). Formats and steps: `references/documents.md`.
+- A document in git: one card (abstract plus path) in room `docs`. Added: file it. Changed: rewrite the card only if what it says no longer holds. Renamed: update the path. Deleted: delete the card.
+- A document that is not in git (ignored, outside the repository, handed over in this session): the card, plus its full text in wing `docs_source`, so the words are also in the memory. Run `--scan` first: secret-like content is never filed; personal data, or more than 60,000 characters, is filed only after the user says yes for that document (one question for all of them). A changed one is updated in place, never deleted first. An original that is gone keeps its drawers; mark the card.
+- This is a search copy, not a backup of the file. Never set `source_file` on these drawers.
+- Report, always: `docs: V versioned (A added, U updated, D deleted, M still without a card)` and `docs, not in git: K known, F filed, C re-filed, G original gone, S not stored (path and reason)`. Many documents without cards is a setup gap: name the count and point to `/setup`.
 
 ### 2f. Check that it can be found
 
 Run one `mempalace_search` using the words a future session would use ("why <thing>"), not the drawer's title. The new or updated drawer should be in the first results. If it is not, the wording is wrong: rewrite the first lines with the words someone would search for. Report each drawer by id and room; never say something was filed without the id the tool returned.
 
+Optional check: `python "<skill>/scripts/pointer_check.py" --wing <wing> --repo <root>` lists drawers whose paths or hashes no longer resolve. Most hits are files outside the repo: read it as a list to look at, never auto-edit. Always pass `wing=<project wing>` on every MemPalace search.
+
 ---
 
-## Step 3 — The graph: nothing to do
+## Step 3 — The graph
 
-The graph server rebuilds from pushed commits, the same for a PC and a cloud session.
+With a `server` graph backend there is nothing to do: the server rebuilds from pushed commits. With a `local` one, run `graphify update .` when the commits since the mark added, moved or deleted code files.
 
 ---
 
@@ -297,7 +314,7 @@ still apply, with these changes.
   scoped to those threads in that same turn.
 - A project run happens whenever the user asks. On the PC (Claude Code local), a session runs it
   when one of its sub-threads is archived. Anywhere, the agent also runs it at a natural
-  milestone (2e2).
+  milestone (the milestones in the opening).
 
 **Where the decisions are** (a thread's own run reads its own conversation first, then only the
 memory documents it touched).

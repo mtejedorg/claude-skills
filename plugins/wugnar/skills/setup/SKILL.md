@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up a project for the way I work with Claude Code, or check that it is set up correctly - MemPalace, graphify, the backlog, the shared agents, the project facts that shared skills read and the GitHub Action that runs its tests. Use it for "/setup", "set up this project", "is this project configured?", "are the agents well configured?", "why is the old code-architect still being used?", turning on something declined before, or after creating a new project.
+description: Set up a project for the way I work with Claude Code, or check that it is set up correctly - MemPalace, graphify, the project's documents, the backlog, the shared agents, the project facts that shared skills read and the GitHub Action that runs its tests. Use it for "/setup", "set up this project", "is this project configured?", "are the agents well configured?", "why is the old code-architect still being used?", turning on something declined before, or after creating a new project.
 argument-hint: "[check | init] [project path]"
 ---
 
@@ -26,7 +26,7 @@ python "<skill>/scripts/agents_check.py" <project>            # only if it has .
 `setup_state.py` lines: `offer` and `incomplete` are asked, `record` is written down without
 asking, `declined` is left alone. `unavailable` is skipped with one line in the report: offer and
 set up nothing for it in this session and leave the project's recorded choice as it is.
-`leftover` names something a local MemPalace or graphify left behind: list it in the report and
+The first two lines are `backend:` (where memory and graph live: `server`, `local` or `none`, from the user's `Knowledge backend` rule or what the session's tools show) and `kind:` (`code`, `mixed` or `docs`). `leftover` names something a local MemPalace or graphify left behind when the backend is a server: list it in the report and
 remove it only after the user agrees. `agents_check.py` lines: `FAIL` means a shared agent or a skill will
 not work as intended, `WARN` is worth a look, `INFO` names a skill facts file the project does not
 have (offer it only as below).
@@ -40,7 +40,8 @@ have (offer it only as below).
 | Item | What it gives |
 |---|---|
 | MemPalace | Decisions and lessons kept and searchable in later sessions |
-| graphify | A code graph for structure questions, built by the server from pushed commits |
+| graphify | A code graph for structure questions (not offered for a repository that is only documents) |
+| Docs | Every document of the project found through the memory: a card per document, and the full text of those not in git |
 | Backlog | One list of open work that any agent can read (a file, or the remote store) |
 | Shared agents | A role defined once; the project only adds a facts file |
 | Skill facts | A shared skill (audit architecture or feedback, balance) learns this project's docs, commands and rules |
@@ -55,6 +56,7 @@ other rule). One line per answered item, exactly in this form, because the scrip
 ## Housekeeping
 - MemPalace: enabled, wing `name`
 - graphify: declined (YYYY-MM-DD)
+- Docs: enabled, `docs/`, `README.md`; unversioned `private/`      (or: declined (YYYY-MM-DD))
 - Backlog: enabled, `docs/BACKLOG.md`      (or: enabled, remote `name` (default branch `develop`))
 - Tests CI: enabled (`.github/workflows/tests.yml`)
 - Test command: <command, if the project has one>
@@ -65,45 +67,74 @@ An `n/a` item gets no line. When a declined item is turned on, replace its line.
 
 ## Set up
 
-MemPalace and graphify live only on the user's memory server. Nothing of either is installed, run
-or stored on the PC or in a cloud container. Never re-register a connector that is already there.
-If a command fails, report it, leave the item unrecorded and carry on.
+Which backend applies is the `backend:` line. A user with a memory server declares `server` in
+their global rules; with no declaration and no tools it is `local`, the default for anyone else.
+Never re-register a connector that is already there. If a command fails, report it, leave the item
+unrecorded and carry on. Never write a server's address or token into a skill, a project file or a
+reply.
 
 **MemPalace**
 
-There is one memory, shared by every machine and cloud session:
+One memory per user, one wing per project:
 
-1. The `mempalace_*` tools are available (MCP server or claude.ai connector): nothing to
-   register. Go to the wing.
-2. They are not: MemPalace is unavailable in this session. Say so, and say how to connect the
-   server for the next one:
-   - PC and cloud alike: the user adds a custom connector on claude.ai with the server's URL
-     and its token as the `Authorization` header (Claude Code on the PC loads the account's
-     connectors, so nothing is registered locally and the token never enters the chat).
-   - Cloud only, without a connector: set `MEMPALACE_URL` and `MEMPALACE_TOKEN` in the cloud environment, allow the
-     host in its network access, and commit a `.mcp.json` whose `url` and `headers` read
-     `${MEMPALACE_URL}` and `Bearer ${MEMPALACE_TOKEN}`.
-
-Never write a server's address or token into a skill, a project file or a reply.
+1. The `mempalace_*` tools are available (MCP server, claude.ai connector or a local install):
+   nothing to register. Go to the wing.
+2. They are not, backend `server`: unavailable in this session. Say so and how to connect it for
+   the next one: a custom connector on claude.ai with the server's URL and its token as the
+   `Authorization` header (so nothing is registered locally and the token never enters the chat),
+   or in a cloud environment `MEMPALACE_URL` and `MEMPALACE_TOKEN`, the host allowed in its
+   network access and a committed `.mcp.json` reading `${MEMPALACE_URL}` and
+   `Bearer ${MEMPALACE_TOKEN}`.
+3. They are not, backend `local` (nothing declared): suggest the local install and mention, in one
+   line, that the user can connect their own MemPalace server instead. After a yes:
+   `command -v mempalace`; if missing, show `uv tool install mempalace` (or `pipx install
+   mempalace`) and run it only after a yes, since it installs software. Then run `mempalace mcp`
+   and register what it prints at user scope (do not hard-code a `python -m` form: with a `uv
+   tool` install the bare `python` cannot import the package), and say the tools appear in the
+   next session. One palace per user, the default location. No auto-save hooks and no transcript
+   mining are offered (the memory stays curated). Steps read from the upstream project's pages,
+   not run here: check `mempalace --help` and `git status` after `mempalace init` and show any
+   new file. A cloud session of a local user has no palace: unavailable there.
 
 - Record ``- MemPalace: enabled, wing `name` ``.
 - Wing: reuse the one that already holds this project's drawers (`mempalace_list_wings`);
-  otherwise the project name in lower case with underscores, which is how the server stores it.
+  otherwise the project name in lower case with underscores.
 
 **graphify**
-- Record `- graphify: enabled (server)`. That is the whole setup, the same on a PC and in the
-  cloud: the server finds public repositories on GitHub by itself (a private one too, where the
-  server's read-only GitHub App is installed on it) and rebuilds each graph as commits are pushed, the default
-  branch as the base and one graph per other branch.
-- Query through the `graph` tools: `project_path` = `/data/graphs/<project>` or
-  `/data/graphs/<project>@<branch>` (`/` in a branch name becomes `__`; fall back to the first if
-  the branch has none yet). Always pass `project_path`. The graph lags behind the work:
-  `graph_stats` names the commit it was built from, and what changed after it (unpushed commits
-  above all) is read from the code. The tools that need the sources or `gh` (`get_section`,
-  `list_prs`, `triage_prs`, `get_pr_impact`) do not work on the server.
+- `kind: docs`: `n/a`, nothing recorded. `/setup init` can still force it.
+- Backend `server`: record `- graphify: enabled`. The server finds the repository on GitHub by
+  itself (a private one where its read-only GitHub App is installed) and rebuilds each graph as
+  commits are pushed. Query through the `graph` tools with the `project_path` pattern in the
+  user's `Knowledge backend` rule; always pass it. The graph lags behind the work: `graph_stats`
+  names the commit it was built from, and what changed after it is read from the code. Tools
+  that need the sources or `gh` (`get_section`, `list_prs`, `triage_prs`, `get_pr_impact`) do not
+  work on the server.
+- Backend `local`: suggest `uv tool install graphifyy` (Python 3.11 or newer) and build with
+  `/graphify .`, code only (no model cost); add `graphify-out/` to `.gitignore`; record
+  `- graphify: enabled`. `graphify install` (a hook that fires before search tools) and
+  `graphify hook install` (git hooks) are separate questions, never implied. Without the git
+  hooks, housekeeping runs `graphify update .` after a structural change. Not verified: the exact
+  `graphify-mcp` arguments; read `graphify-mcp --help`.
 
-**Leftovers** (only after a yes, since it deletes): the `graphify-out/` folder, and the graphify
-block in `.git/hooks/post-commit` and `post-checkout` (delete the file if it holds nothing else).
+**Docs**
+
+Only when MemPalace is enabled. `setup_state.py` offers it with the detected roots, the count and
+the git-ignored folders that hold documents.
+1. Ask which folders hold the project's documents (the detected ones are the default), and which
+   git-ignored folders also hold documents worth keeping (`unversioned`). With a local palace,
+   also whether to mine the `unversioned` roots (opt-in; `references/documents.md` of the
+   housekeeping skill says how and never for code or documents in git).
+2. Record the `- Docs:` line.
+3. Offer the backfill, once: a `sonnet` agent drafts the cards from the files, the session files
+   them; documents not in git follow the housekeeping skill's per-document steps (scan first,
+   one question for personal data or size). A project with many documents may backfill lazily,
+   as documents are touched; housekeeping then names the count each run.
+4. `kind: docs` repositories (a project that is only documents): no graph, no test step, only the
+   `librarian` facts file; `agents_check.py --kind docs` does not fail on a missing `architect.md`.
+
+**Leftovers** (backend `server` only, and only after a yes, since it deletes): the `graphify-out/`
+folder, the graphify block in `.git/hooks/post-commit` and `post-checkout` (delete the file if it
+holds nothing else), and a local MemPalace registration.
 
 **Backlog**
 
