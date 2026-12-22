@@ -92,6 +92,8 @@ class Repo(unittest.TestCase):
         self.assertIn("personal-hint: line 3 (email)", out)
         self.assertNotIn(key, out)
         self.assertNotIn(MAIL, out)
+        self.write("iso.md", '{"date": "2026-12-10", "at": "2026-12-10T09:30:00Z"}\n')
+        self.assertEqual(run("--scan", os.path.join(self.root, "iso.md"))[0], 0)
         self.write("ok.md", "nothing here\n")
         self.assertEqual(run("--scan", os.path.join(self.root, "ok.md"))[0], 0)
 

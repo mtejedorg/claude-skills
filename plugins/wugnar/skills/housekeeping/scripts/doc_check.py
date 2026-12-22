@@ -68,6 +68,9 @@ PERSONAL = [
 ]
 
 
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?")
+
+
 def git(root, *args):
     r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
@@ -237,6 +240,9 @@ def have(root, listing):
         out.append(f"gone {p}" if under(p, unversioned) else f"orphan-card {p}")
     for line in sorted(set(out)):
         print(line)
+    if not out:
+        print(f"ok: {len(tracked)} in git, {len(ignored)} not in git, {len(cards)} cards, "
+              f"{len(src)} full texts, no discrepancy")
     return 0
 
 
@@ -247,8 +253,10 @@ def scan_file(path):
         for name, rx in SECRET_RX:
             if rx.search(line):
                 secret.append((n, name))
+        # an ISO date or timestamp is not a phone number
+        plain = ISO_DATE.sub(" ", line)
         for name, rx in PERSONAL:
-            if rx.search(line):
+            if rx.search(plain if name == "phone" else line):
                 personal.append((n, name))
                 break
     return secret, personal

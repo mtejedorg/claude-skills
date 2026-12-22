@@ -38,6 +38,21 @@ Not stored: <secret-like content | personal data, no yes | over the size limit, 
 
 A card never holds values that change, personal data or a secret.
 
+How to write cards (measured in a trial on a repository of mostly documents):
+- Read the document before writing its card. A card drafted from a file or folder name alone
+  must say `Says: inferred from names, not read` on that line.
+- No filler lines shared by every card. A folder of many similar items (one per application, per
+  report, per run) gets one card for the folder, or one per state folder, listing what is in it,
+  not one card per item.
+- Keep a card short, about 600 characters: the server stores a drawer in chunks of about 1,000
+  characters, and a long card is found by pieces.
+- In a wing shared by several repositories (a project container and its tools), the wing the
+  project's CLAUDE.md names is used as it is: setup never offers to split it. The cards go in
+  room `docs`, and the full text in `docs_source` with the same room name as the wing.
+- Searching for a decision: pass `room=decisions` (or `lessons`) as well as the wing, because a
+  broad query ("what was decided about X", a generic topic) can return cards ahead of decisions
+  when many cards exist.
+
 ## The full text (wing `docs_source`, room = the project's wing)
 
 Only for a document that is not in git. One drawer per part:
@@ -71,7 +86,8 @@ Not in git:
    content`, say so in the report. Personal hints: the document goes on the run's one question.
 2. Over 60,000 characters: the same question.
 3. New: `--parts`, one `mempalace_add_drawer(wing="docs_source", room=<wing>)` per part, then the
-   card with the returned ids. For the first document of its kind in a project, read one part back.
+   card with the returned ids. A text with a date or timestamp in it can make the personal-data
+   scan print a false phone hint: judge it before asking the user. For the first document of its kind in a project, read one part back.
 4. Changed (`changed-text` from `--have`): `mempalace_update_drawer` on each part; add or delete
    parts if the count changed; update hash and ids in the card. Never delete first.
 5. Gone (`gone`): the card says `original gone`; the drawers stay. Housekeeping never deletes
@@ -86,7 +102,7 @@ List the cards (`mempalace_list_drawers(wing, room="docs")`) and the parts
 (`mempalace_list_drawers(wing="docs_source", room=<wing>)`); write one line per drawer to a temp
 file, `card<TAB><path>` or `src<TAB><path><TAB><sha16><TAB><n>/<N>`, and run
 `doc_check.py --root . --have <file>`. It prints `missing-card`, `orphan-card`, `missing-text`,
-`changed-text`, `gone` and `incomplete-text`.
+`changed-text`, `gone` and `incomplete-text`, or one `ok:` summary line when nothing differs.
 
 ## Local palaces: optional mining
 

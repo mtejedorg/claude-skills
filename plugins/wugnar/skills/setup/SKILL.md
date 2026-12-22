@@ -97,8 +97,10 @@ One memory per user, one wing per project:
    new file. A cloud session of a local user has no palace: unavailable there.
 
 - Record ``- MemPalace: enabled, wing `name` ``.
-- Wing: reuse the one that already holds this project's drawers (`mempalace_list_wings`);
-  otherwise the project name in lower case with underscores.
+- Wing: use the one the project's CLAUDE.md names; else reuse the one that already holds this
+  project's drawers (`mempalace_list_wings`); otherwise the project name in lower case with
+  underscores. Several repositories may share one wing (a project and its tool, organised by
+  room): never offer to split it or move drawers out of it.
 
 **graphify**
 - `kind: docs`: `n/a`, nothing recorded. `/setup init` can still force it.
