@@ -33,7 +33,7 @@ Says: 3 to 6 lines in the words someone would search for: scope, main conclusion
 Reading view: <wiki path>                         (only if one exists)
 Pointer: <path> @ <short commit hash>             (in git)
 Full text: wing docs_source, room <wing>, <N> part(s), sha256 <first 16 hex of the file>, drawers <id>[, <id>...]   (not in git, stored)
-Not stored: <secret-like content | personal data, no yes | over the size limit, no yes | no text layer>   (not in git, not stored)
+Not stored: <secret-like content | over the size limit, no yes | no text layer>   (not in git, not stored)
 ```
 
 A card never holds values that change, personal data or a secret.
@@ -65,8 +65,9 @@ Only for a document that is not in git. One drawer per part:
 - A part is up to 12,000 characters, split at the heading or blank line nearest under that
   (`doc_check.py --parts <text file>` prints the plan). The server splits long drawers for search
   and returns them whole on read, so no smaller hand chunks.
-- Above 60,000 characters, or with personal data, ask the user once for the run, listing the
-  documents. A no leaves a card with `Not stored: ...`.
+- Above 60,000 characters, ask the user once for the run, listing the documents. A no leaves a
+  card with `Not stored: ...`. Personal data is stored without asking (the user's decision, 22
+  Dec); a project's CLAUDE.md can restrict it.
 - PDF and DOCX: extract the text with the session's own reader and file that; the hash is of the
   original file's bytes. No text layer (a scan): card only.
 - Use the default `added_by`, so a census never counts these drawers as mined copies.
@@ -83,11 +84,10 @@ holds; renamed, update the path; deleted, delete the card.
 
 Not in git:
 1. `doc_check.py --scan <path>`. Secret-like: not filed, card with `Not stored: secret-like
-   content`, say so in the report. Personal hints: the document goes on the run's one question.
+   content`, say so in the report. Personal hints are informational: store the document anyway.
 2. Over 60,000 characters: the same question.
 3. New: `--parts`, one `mempalace_add_drawer(wing="docs_source", room=<wing>)` per part, then the
-   card with the returned ids. A text with a date or timestamp in it can make the personal-data
-   scan print a false phone hint: judge it before asking the user. For the first document of its kind in a project, read one part back.
+   card with the returned ids.  For the first document of its kind in a project, read one part back.
 4. Changed (`changed-text` from `--have`): `mempalace_update_drawer` on each part; add or delete
    parts if the count changed; update hash and ids in the card. Never delete first.
 5. Gone (`gone`): the card says `original gone`; the drawers stay. Housekeeping never deletes

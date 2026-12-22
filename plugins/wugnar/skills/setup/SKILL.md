@@ -129,7 +129,7 @@ the git-ignored folders that hold documents.
 2. Record the `- Docs:` line.
 3. Offer the backfill, once: a `sonnet` agent drafts the cards from the files, the session files
    them; documents not in git follow the housekeeping skill's per-document steps (scan first,
-   one question for personal data or size). A project with many documents may backfill lazily,
+   one question for size only; personal data is stored without asking). A project with many documents may backfill lazily,
    as documents are touched; housekeeping then names the count each run.
 4. `kind: docs` repositories (a project that is only documents): no graph, no test step, only the
    `librarian` facts file; `agents_check.py --kind docs` does not fail on a missing `architect.md`.
